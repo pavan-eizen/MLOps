@@ -68,7 +68,7 @@ def fit_and_evaluate(sales: pd.DataFrame, params: dict | None = None, val_weeks:
     by_store = M.wmape_by_group(test, "store_id")
     train_end, val_end = split_weeks(data, val_weeks, test_weeks)
     info = {"rows_train": len(train), "rows_val": len(val), "rows_test": len(test), "val_wmape": min(val_wmape),
-            "train_end": train_end, "val_end": val_end, "last_week": int(data.week.max()),
+            "train_start": int(train.week.min()), "train_end": train_end, "val_end": val_end, "last_week": int(data.week.max()),
             "val_weeks": val_end - train_end, "test_weeks": int(data.week.max()) - val_end}
     return model, best_iter, test, pd.DataFrame(rows), by_store, info
 

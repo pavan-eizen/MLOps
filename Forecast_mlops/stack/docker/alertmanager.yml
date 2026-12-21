@@ -1,0 +1,3 @@
+# Compose has no local webhook receiver: put your email / Slack receiver here (examples in stack/alertmanager/alertmanager.yml)
+route: {receiver: none, group_by: [alertname, model_version]}
+receivers: [{name: none}]

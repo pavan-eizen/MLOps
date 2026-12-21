@@ -844,6 +844,7 @@
             <tr><td>MinIO</td><td>MLflow artifacts (models, gate reports)</td><td>stand-in: moto S3 on :9010 (compose uses real MinIO)</td></tr>
             <tr><td>Pushgateway</td><td><code>monitor.py</code> is a short batch job, so it pushes WMAPE, bias, PSI per signal, drift level per type and the retrain flag (<code>monitoring/metrics_push.py</code>, on when <code>PUSHGATEWAY_URL</code> is set)</td><td>real, :9091</td></tr>
             <tr><td>Prometheus</td><td>stores the metrics; alert rules <code>RetrainRecommended</code> and <code>InputDrift</code></td><td>real, :9090</td></tr>
+            <tr><td>Alertmanager</td><td>routes the Prometheus alerts to a receiver (a local webhook log here; email or Slack by editing one config file)</td><td>real, :9093</td></tr>
             <tr><td>Grafana</td><td>dashboard: WMAPE vs golden reference, PSI vs 0.10/0.25 lines, drift type timeline</td><td>real, :3000</td></tr>
             <tr><td>Label Studio</td><td>review queue: the worst forecast rows of a flagged week; the analyst records the cause (<code>stack/label_review.py</code>)</td><td>real, :8080</td></tr>
           </tbody>
@@ -858,7 +859,7 @@
           <li><code>python stack/label_review.py --week 128 ...</code> sends the 15 worst rows to Label Studio.</li>
         </ol>
       </div>
-      <div class="caution"><strong>Limits:</strong> the alerts fire in Prometheus but nothing is wired to email or chat (needs Alertmanager). The S3 stand-in is in memory, so restarting the stack empties the registry. Postgres and MinIO were not run here; the compose file was not run either because there is no Docker on this machine.</div>
+      <div class="caution"><strong>Limits:</strong> alerts reach a local log file only; add your real email or Slack receiver in <code>stack/alertmanager/alertmanager.yml</code>. The S3 stand-in is in memory, so restarting the stack empties the registry. Postgres and MinIO were not run here; the compose file was not run either because there is no Docker on this machine.</div>
     </section>
 
     <section id="cicd">

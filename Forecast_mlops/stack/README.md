@@ -10,6 +10,7 @@
 | MLflow | real, :5001 | real |
 | Prometheus / Pushgateway / Grafana | real binaries (stack/bin) | real |
 | Label Studio | real, own Python 3.11 venv (stack/ls-venv), :8080 | real |
+| Alertmanager | real, :9093. Alerts go to a local webhook (`stack/alert_receiver.py` -> `stack/data/alerts.log`); swap in email/Slack in `stack/alertmanager/alertmanager.yml` | real, receiver to configure |
 | MinIO | **stand-in**: moto S3 on :9010 (in memory; MinIO no longer ships binaries) | real MinIO |
 | Postgres | **stand-in**: SQLite (stack/data/mlflow.db) | real Postgres |
 

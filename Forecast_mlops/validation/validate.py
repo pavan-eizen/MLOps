@@ -16,7 +16,7 @@ import pandas as pd
 
 COLS = ["store_id", "product_id", "week", "units", "price", "promo_flag"]
 KEYS = ["store_id", "product_id"]
-CHANGE_LIMIT = 0.30      # warn when a mean moves more than 30% vs history
+CHANGE_LIMIT = 0.20      # warn when a mean moves more than 20% vs history (30% missed a -30% demand drop and a +25% price rise)
 PROMO_USUAL = 0.10       # usual share of promo rows
 PROMO_TOL = 0.05         # warn when more than 5 points away
 

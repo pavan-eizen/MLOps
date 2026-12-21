@@ -69,7 +69,8 @@ def decide(weeks: list[dict], reference: float) -> tuple[str, list[str], float |
     rules = {
         f"accuracy: WMAPE above {reference + WMAPE_MARGIN:.1f}% (reference {reference:.1f}% + {WMAPE_MARGIN} pts)":
             all(w["wmape"] > reference + WMAPE_MARGIN for w in last),
-        f"bias: |bias| above {BIAS_LIMIT}%": all(abs(w["bias"]) > BIAS_LIMIT for w in last),
+        f"bias: |bias| above {BIAS_LIMIT}% in the same direction": (all(w["bias"] > BIAS_LIMIT for w in last)
+                                                                    or all(w["bias"] < -BIAS_LIMIT for w in last)),
         "baseline: no better than 'same as last week'": all(w["wmape"] >= w["baseline_wmape"] for w in last),
     }
     reasons = [f"{r} in each of the last {PERSIST} weeks (weeks {[w['week'] for w in last]})" for r, hit in rules.items() if hit]

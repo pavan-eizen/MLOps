@@ -1,0 +1,13 @@
+# Where alerts go. Default: a local webhook (stack/alert_receiver.py writes them to stack/data/alerts.log).
+# For real delivery replace the receiver, e.g. email:
+#   receivers: [{name: team, email_configs: [{to: you@company.com, from: alerts@company.com, smarthost: smtp.company.com:587,
+#                                              auth_username: ..., auth_password: ...}]}]
+# or Slack:  slack_configs: [{api_url: https://hooks.slack.com/services/..., channel: "#forecast-alerts"}]
+route:
+  receiver: local-webhook
+  group_by: [alertname, model_version]
+  group_wait: 10s
+  repeat_interval: 4h
+receivers:
+  - name: local-webhook
+    webhook_configs: [{url: "http://127.0.0.1:9095/alert", send_resolved: true}]

@@ -59,7 +59,8 @@ def track_run(sales: pd.DataFrame, data_sha: str, params: dict | None = None, tr
         model, best_iter, test, table, by_store, info = T.fit_and_evaluate(sales, used, val_weeks, test_weeks)
 
         mlflow.log_params({**used, "best_iter": best_iter, "train_end_week": info["train_end"], "val_end_week": info["val_end"],
-                            "last_week": info["last_week"], "val_weeks": info["val_weeks"], "test_weeks": info["test_weeks"]})
+                            "last_week": info["last_week"], "val_weeks": info["val_weeks"], "test_weeks": info["test_weeks"],
+                            "train_start": info["train_start"], "train_end": info["train_end"], "val_end": info["val_end"]})
         for _, r in table.iterrows():
             tag = {"Boosted trees": "model", "same as last week": "base_last_week", "same as 52 wks ago": "base_last_year"}[r["model"]]
             mlflow.log_metric(f"test_wmape_{tag}", r["WMAPE %"])

@@ -41,4 +41,8 @@ x = base.copy(); x["units"] = (x.units * 0.5).astype(int)
 case("units drop", x, True, warn=["units_shift"])
 x = base.copy(); x["promo_flag"] = 1
 case("promo share", x, True, warn=["promo_share"])
+x = base.copy(); x["units"] = (x.units * 0.7).astype(int)
+case("units -30% (was missed at the old 30% limit)", x, True, warn=["units_shift"])
+x = base.copy(); x["price"] = x.price * 1.25
+case("price +25% (was missed at the old 30% limit)", x, True, warn=["price_shift"])
 print("all validator tests passed")
