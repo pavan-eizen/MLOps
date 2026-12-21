@@ -1,0 +1,16 @@
+{"title":"Weekly forecast: accuracy and drift","uid":"forecast-monitor","schemaVersion":39,"version":1,"refresh":"10s","time":{"from":"now-1h","to":"now"},
+ "panels":[
+  {"id":1,"type":"stat","title":"Latest WMAPE %","gridPos":{"x":0,"y":0,"w":6,"h":4},"datasource":{"type":"prometheus","uid":"prom"},
+   "targets":[{"expr":"forecast_wmape_percent","legendFormat":"v{{model_version}}"}],"fieldConfig":{"defaults":{"unit":"percent","thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":20},{"color":"red","value":25}]}}}},
+  {"id":2,"type":"stat","title":"Retrain recommended","gridPos":{"x":6,"y":0,"w":6,"h":4},"datasource":{"type":"prometheus","uid":"prom"},
+   "targets":[{"expr":"forecast_retrain_recommended","legendFormat":"v{{model_version}}"}],"fieldConfig":{"defaults":{"mappings":[{"type":"value","options":{"0":{"text":"no"},"1":{"text":"YES"}}}],"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"red","value":1}]}}}},
+  {"id":3,"type":"stat","title":"Scored week","gridPos":{"x":12,"y":0,"w":6,"h":4},"datasource":{"type":"prometheus","uid":"prom"},"targets":[{"expr":"forecast_scored_week"}]},
+  {"id":4,"type":"stat","title":"Golden reference WMAPE %","gridPos":{"x":18,"y":0,"w":6,"h":4},"datasource":{"type":"prometheus","uid":"prom"},"targets":[{"expr":"forecast_reference_wmape_percent"}],"fieldConfig":{"defaults":{"unit":"percent"}}},
+  {"id":5,"type":"timeseries","title":"Accuracy: WMAPE and bias per push","gridPos":{"x":0,"y":4,"w":12,"h":9},"datasource":{"type":"prometheus","uid":"prom"},
+   "targets":[{"expr":"forecast_wmape_percent","legendFormat":"WMAPE"},{"expr":"forecast_baseline_wmape_percent","legendFormat":"same-as-last-week WMAPE"},{"expr":"forecast_bias_percent","legendFormat":"bias"},{"expr":"forecast_reference_wmape_percent","legendFormat":"golden reference"}]},
+  {"id":6,"type":"timeseries","title":"PSI by signal (0.10 watch, 0.25 drift)","gridPos":{"x":12,"y":4,"w":12,"h":9},"datasource":{"type":"prometheus","uid":"prom"},
+   "targets":[{"expr":"drift_psi","legendFormat":"{{signal}}"}],
+   "fieldConfig":{"defaults":{"custom":{"thresholdsStyle":{"mode":"line"}},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"orange","value":0.1},{"color":"red","value":0.25}]}}}},
+  {"id":7,"type":"state-timeline","title":"Diagnosed drift type (0 none, 1 watch, 2 drift)","gridPos":{"x":0,"y":13,"w":24,"h":6},"datasource":{"type":"prometheus","uid":"prom"},
+   "targets":[{"expr":"drift_level","legendFormat":"{{type}}"}]}
+ ]}

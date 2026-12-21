@@ -1,0 +1,7 @@
+.venv
+mlruns
+work
+stack
+__pycache__
+*.html
+.git

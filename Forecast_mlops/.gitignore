@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+mlruns/
+work/
+stack/bin/
+stack/data/
+stack/ls-venv/
+stack/grafana/provisioning/dashboards/d.yml

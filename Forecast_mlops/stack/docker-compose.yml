@@ -1,0 +1,47 @@
+# The same stack as ./up.sh, for a machine WITH Docker (real Postgres + real MinIO). Not run on this Mac (no Docker here).
+#   docker compose -f stack/docker-compose.yml up -d
+# then:  export MLFLOW_TRACKING_URI=http://127.0.0.1:5001 PUSHGATEWAY_URL=http://127.0.0.1:9091 \
+#               AWS_ACCESS_KEY_ID=minio AWS_SECRET_ACCESS_KEY=minio123 MLFLOW_S3_ENDPOINT_URL=http://127.0.0.1:9000
+services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_USER: mlflow, POSTGRES_PASSWORD: mlflow, POSTGRES_DB: mlflow}
+    volumes: [pg:/var/lib/postgresql/data]
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment: {MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: minio123}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [minio:/data]
+  minio-init:
+    image: minio/mc
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "sleep 5; mc alias set m http://minio:9000 minio minio123; mc mb -p m/mlflow-artifacts"
+  mlflow:
+    image: ghcr.io/mlflow/mlflow
+    command: sh -c "pip install -q psycopg2-binary boto3 && mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://mlflow:mlflow@postgres/mlflow
+      --artifacts-destination s3://mlflow-artifacts --serve-artifacts"
+    environment: {MLFLOW_S3_ENDPOINT_URL: "http://minio:9000", AWS_ACCESS_KEY_ID: minio, AWS_SECRET_ACCESS_KEY: minio123}
+    depends_on: [postgres, minio-init]
+    ports: ["127.0.0.1:5001:5000"]
+  pushgateway:
+    image: prom/pushgateway
+    ports: ["127.0.0.1:9091:9091"]
+  prometheus:
+    image: prom/prometheus
+    volumes: ["./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro", "./prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana
+    environment: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer}
+    volumes: ["./grafana/provisioning/datasources/prom.docker.yml:/etc/grafana/provisioning/datasources/prom.yml:ro",
+              "./grafana/provisioning/dashboards/d.docker.yml:/etc/grafana/provisioning/dashboards/d.yml:ro",
+              "./grafana/dashboards:/var/lib/grafana/dashboards:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+  labelstudio:
+    image: heartexlabs/label-studio
+    environment: {LABEL_STUDIO_USERNAME: "admin@example.com", LABEL_STUDIO_PASSWORD: admin12345, LABEL_STUDIO_USER_TOKEN: forecast-demo-token}
+    ports: ["127.0.0.1:8080:8080"]
+volumes: {pg: {}, minio: {}}

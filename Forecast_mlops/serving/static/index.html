@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weekly forecast</title>
+  <style>
+    :root { --ink:#12212b; --muted:#5e6d76; --paper:#f6f3ec; --card:#fffdf8; --line:#d9d5ca; --green:#176b55; --green-2:#dceee7;
+            --blue:#2563a8; --blue-2:#e1ecf8; --amber:#b86118; --amber-2:#f7e8d5; --red:#a33b31; --red-2:#f6dfdc; --purple:#6f4aa8; --purple-2:#ece4f7; }
+    * { box-sizing: border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .shell { width:min(1100px, calc(100% - 32px)); margin-inline:auto; }
+    header { padding:38px 0 18px; }
+    h1 { margin:0 0 6px; font-size:clamp(1.8rem,4vw,2.6rem); letter-spacing:-.03em; }
+    h2 { margin:0 0 14px; font-size:1.15rem; }
+    .muted { color:var(--muted); } .small { font-size:.86rem; }
+    .badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .badge { padding:5px 11px; border-radius:99px; font-size:.8rem; font-weight:800; background:var(--blue-2); color:var(--blue); }
+    .badge.g { background:var(--green-2); color:var(--green); } .badge.p { background:var(--purple-2); color:var(--purple); }
+    .card { padding:24px; margin-bottom:16px; border:1px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 10px 30px rgba(30,43,50,.07); }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    label { display:block; margin:0 0 4px; font-size:.82rem; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    select, input[type=number], input[type=file] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:white; font:inherit; }
+    .row { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; align-items:end; }
+    .check { display:flex; gap:8px; align-items:center; padding:10px 0; font-weight:700; }
+    button { padding:10px 18px; border:0; border-radius:10px; background:var(--green); color:white; font:inherit; font-weight:800; cursor:pointer; }
+    button.secondary { background:#e9e8e3; color:var(--ink); } button:disabled { opacity:.55; cursor:wait; }
+    .answer { margin-top:18px; padding:18px; border-radius:14px; background:var(--green-2); }
+    .answer .num { font-size:2.8rem; font-weight:900; line-height:1; color:var(--green); letter-spacing:-.04em; }
+    .error { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--red-2); color:var(--red); font-weight:700; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-variant-numeric:tabular-nums; }
+    th, td { padding:8px 10px; text-align:right; border-bottom:1px solid var(--line); } th { color:var(--muted); font-size:.76rem; text-transform:uppercase; }
+    svg text { font:11px ui-sans-serif, system-ui, sans-serif; fill:var(--muted); }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+    footer { padding:6px 0 50px; color:var(--muted); font-size:.85rem; }
+    @media (max-width:760px) { .grid, .row { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>Weekly forecast</h1>
+    <div class="muted">Next week’s unit sales per store and product, from the current champion model.</div>
+    <div class="badges" id="badges"></div>
+  </header>
+
+  <section class="card">
+    <h2>One store and product</h2>
+    <div class="row">
+      <div><label for="store">Store</label><select id="store"></select></div>
+      <div><label for="product">Product</label><select id="product"></select></div>
+      <div><label for="price">Planned price</label><input id="price" type="number" step="0.01" min="0.01"></div>
+      <div class="check"><input id="promo" type="checkbox"><label for="promo" style="margin:0;text-transform:none;font-size:1rem;color:var(--ink)">On promotion</label></div>
+    </div>
+    <div class="actions"><button id="go">Forecast</button></div>
+    <div id="one-out"></div>
+  </section>
+
+  <section class="card">
+    <h2>A whole plan</h2>
+    <div class="grid">
+      <div>
+        <label for="file">Plan file (csv: store_id, product_id, promo_flag, price)</label>
+        <input id="file" type="file" accept=".csv,text/csv">
+        <div class="actions"><button id="upload" class="secondary">Forecast the file</button></div>
+      </div>
+      <div>
+        <label>Or</label>
+        <div class="muted small" style="margin-bottom:8px">Forecast every store-product with no promotions and the usual price.</div>
+        <button id="all" class="secondary">Forecast everything, no promotions</button>
+      </div>
+    </div>
+    <div id="many-out"></div>
+  </section>
+
+  <footer>
+    Forecasts here are what-if answers and are not saved. The official weekly forecast is made by <code>python -m inference.predict</code>.
+    <button id="reload" class="secondary" style="margin-left:10px;padding:6px 12px">Reload champion</button>
+    · <a href="/docs">API docs</a>
+  </footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); kids.forEach(k => e.append(k)); return e; };
+let options = null, lastPlan = [];
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = body.detail;
+    throw new Error(Array.isArray(d) ? d.map(x => (x.loc || []).slice(1).join('.') + ': ' + x.msg).join('; ') : (d || r.statusText));
+  }
+  return body;
+}
+const showError = (box, e) => { box.replaceChildren(el('div', { className: 'error', textContent: e.message })); };
+
+async function loadModel() {
+  const m = await api('/api/model');
+  const b = $('badges');
+  b.replaceChildren(
+    el('span', { className: 'badge g', textContent: `champion v${m.version}` }),
+    el('span', { className: 'badge', textContent: `forecasting week ${m.forecast_week}` }),
+    el('span', { className: 'badge', textContent: `history to week ${m.history_last_week}` }),
+    ...(m.golden_wmape != null ? [el('span', { className: 'badge p', textContent: `golden WMAPE ${m.golden_wmape.toFixed(2)}% (${m.golden_version || 'golden'})` })] : []));
+}
+
+async function loadOptions() {
+  options = await api('/api/options');
+  $('store').replaceChildren(...options.stores.map(s => el('option', { value: s, textContent: `Store ${s}` })));
+  $('product').replaceChildren(...options.products.map(p => el('option', { value: p.product_id, textContent: `Product ${p.product_id}` })));
+  suggestPrice();
+}
+const baseOf = pid => options.products.find(p => p.product_id === Number(pid)).base_price;
+function suggestPrice() { const b = baseOf($('product').value); $('price').value = ($('promo').checked ? b * 0.85 : b).toFixed(2); }
+$('product').addEventListener('change', suggestPrice);
+$('promo').addEventListener('change', suggestPrice);       // promotions are usually about 15% off; edit the price if yours differs
+
+function chart(history, week, forecast) {
+  const W = 560, H = 190, pad = 28, bars = [...history.map(h => ({ week: h.week, v: h.units, promo: h.promo_flag, f: false })), { week, v: forecast, promo: 0, f: true }];
+  const max = Math.max(...bars.map(b => b.v), 1), bw = (W - pad * 2) / bars.length;
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('width', '100%'); s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', 'Recent weekly units and the forecast for next week');
+  const mk = (tag, attrs, text) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; s.append(n); };
+  bars.forEach((b, i) => {
+    const h = (b.v / max) * (H - pad * 2), x = pad + i * bw + 3, y = H - pad - h;
+    mk('rect', { x, y, width: bw - 6, height: h, rx: 4, fill: b.f ? '#176b55' : (b.promo ? '#b86118' : '#2563a8'), opacity: b.f ? 1 : .8 });
+    mk('text', { x: x + (bw - 6) / 2, y: y - 4, 'text-anchor': 'middle' }, Math.round(b.v));
+    mk('text', { x: x + (bw - 6) / 2, y: H - 10, 'text-anchor': 'middle' }, 'w' + b.week);
+  });
+  return s;
+}
+
+$('go').addEventListener('click', async () => {
+  const out = $('one-out'), btn = $('go'); btn.disabled = true;
+  try {
+    const item = { store_id: +$('store').value, product_id: +$('product').value, promo_flag: $('promo').checked ? 1 : 0, price: +$('price').value };
+    const [r, h] = await Promise.all([
+      api('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [item] }) }),
+      api(`/api/history?store_id=${item.store_id}&product_id=${item.product_id}&weeks=12`)]);
+    const f = r.forecasts[0];
+    out.replaceChildren(el('div', { className: 'answer' },
+      el('div', { className: 'muted small', textContent: `Store ${f.store_id} · Product ${f.product_id} · week ${r.week} · ${f.promo_flag ? 'on promotion' : 'regular price'} at ${f.price.toFixed(2)} · champion v${r.model_version}` }),
+      el('div', { className: 'num', textContent: f.forecast_units.toFixed(1) + ' units' }),
+      chart(h.history, r.week, f.forecast_units),
+      el('div', { className: 'muted small', textContent: 'Blue: past weeks · amber: past promotion weeks · green: forecast' })));
+  } catch (e) { showError(out, e); } finally { btn.disabled = false; }
+});
+
+function renderMany(r) {
+  lastPlan = r.forecasts;
+  const body = el('tbody');
+  r.forecasts.slice(0, 12).forEach(f => body.append(el('tr', {}, ...[f.store_id, f.product_id, f.promo_flag ? 'yes' : 'no', f.price.toFixed(2), f.forecast_units.toFixed(1)].map(v => el('td', { textContent: v })))));
+  const dl = el('button', { className: 'secondary', textContent: 'Download csv' });
+  dl.addEventListener('click', () => {
+    const csv = 'store_id,product_id,week,promo_flag,price,forecast_units\n' + lastPlan.map(f => [f.store_id, f.product_id, r.week, f.promo_flag, f.price, f.forecast_units].join(',')).join('\n');
+    const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `forecast_week_${r.week}.csv` }); a.click();
+  });
+  $('many-out').replaceChildren(el('div', { className: 'answer' },
+    el('div', { className: 'muted small', textContent: `week ${r.week} · ${r.count} store-products · champion v${r.model_version}` }),
+    el('div', { className: 'num', textContent: Math.round(r.total_units).toLocaleString() + ' units in total' })),
+    el('table', {}, el('thead', {}, el('tr', {}, ...['Store', 'Product', 'Promo', 'Price', 'Forecast'].map(t => el('th', { textContent: t })))), body),
+    el('div', { className: 'muted small', textContent: r.count > 12 ? `Showing 12 of ${r.count} rows; the download has all of them.` : '' }),
+    el('div', { className: 'actions' }, dl));
+}
+
+$('upload').addEventListener('click', async () => {
+  const out = $('many-out'), f = $('file').files[0];
+  if (!f) return showError(out, new Error('choose a csv file first'));
+  const fd = new FormData(); fd.append('file', f); $('upload').disabled = true;
+  try { renderMany(await api('/api/forecast/upload', { method: 'POST', body: fd })); } catch (e) { showError(out, e); } finally { $('upload').disabled = false; }
+});
+
+$('all').addEventListener('click', async () => {
+  const out = $('many-out'); $('all').disabled = true;
+  try {
+    const items = options.stores.flatMap(s => options.products.map(p => ({ store_id: s, product_id: p.product_id, promo_flag: 0, price: p.base_price })));
+    renderMany(await api('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }));
+  } catch (e) { showError(out, e); } finally { $('all').disabled = false; }
+});
+
+$('reload').addEventListener('click', async () => {
+  try { await api('/api/reload', { method: 'POST' }); await Promise.all([loadModel(), loadOptions()]); } catch (e) { alert(e.message); }
+});
+
+Promise.all([loadModel(), loadOptions()]).catch(e => showError($('badges'), e));
+</script>
+</body>
+</html>

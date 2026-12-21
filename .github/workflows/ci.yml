@@ -1,0 +1,28 @@
+# CI: every push / pull request that touches Forecast_mlops runs all five test suites on a clean machine and builds the serving image.
+name: ci
+on:
+  workflow_call:
+  push:
+    paths: ["Forecast_mlops/**", ".github/workflows/ci.yml"]
+  pull_request:
+    paths: ["Forecast_mlops/**", ".github/workflows/ci.yml"]
+defaults:
+  run:
+    working-directory: Forecast_mlops
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: Forecast_mlops/requirements.txt}
+      - run: pip install -r requirements.txt
+      - name: regenerate data + golden v1 (deterministic) and run all five suites
+        run: make test
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build the serving image (not pushed)
+        run: docker build -t weekly-forecast-api:ci .

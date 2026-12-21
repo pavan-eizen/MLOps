@@ -1,0 +1,12 @@
+groups:
+  - name: forecast_monitoring
+    rules:
+      - alert: RetrainRecommended
+        expr: forecast_retrain_recommended == 1
+        labels: {severity: page}
+        annotations: {summary: "Monitor recommends a retrain for model v{{ $labels.model_version }}"}
+      - alert: InputDrift
+        expr: max by (model_version, type) (drift_level) == 2
+        for: 1m
+        labels: {severity: warn}
+        annotations: {summary: "{{ $labels.type }} drift diagnosed for model v{{ $labels.model_version }}"}
