@@ -31,13 +31,13 @@ services:
     ports: ["127.0.0.1:9091:9091"]
   prometheus:
     image: prom/prometheus
-    volumes: ["./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro", "./prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro"]
+    volumes: ["./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro", "./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
     ports: ["127.0.0.1:9090:9090"]
   grafana:
     image: grafana/grafana
     environment: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer}
-    volumes: ["./grafana/provisioning/datasources/prom.docker.yml:/etc/grafana/provisioning/datasources/prom.yml:ro",
-              "./grafana/provisioning/dashboards/d.docker.yml:/etc/grafana/provisioning/dashboards/d.yml:ro",
+    volumes: ["./docker/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prom.yml:ro",
+              "./docker/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/d.yml:ro",
               "./grafana/dashboards:/var/lib/grafana/dashboards:ro"]
     ports: ["127.0.0.1:3000:3000"]
   labelstudio:
