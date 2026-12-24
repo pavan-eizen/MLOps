@@ -30,6 +30,7 @@ from validation.validate import validate
 HERE = Path(__file__).resolve().parents[1]
 WORK = HERE / "work"
 MODEL_NAME = "weekly_forecast"
+EXPERIMENT_NAME = os.environ.get("MLFLOW_EXPERIMENT_NAME", "weekly_forecast")
 
 
 def sha256(path: Path) -> str:
@@ -54,7 +55,7 @@ def track_run(sales: pd.DataFrame, data_sha: str, params: dict | None = None, tr
     used = params or T.PARAMS
 
     mlflow.set_tracking_uri(tracking_uri or os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{WORK / 'mlflow.db'}"))
-    mlflow.set_experiment("weekly_forecast")
+    mlflow.set_experiment(EXPERIMENT_NAME)
     with mlflow.start_run(run_name=run_name) as run:
         model, best_iter, test, table, by_store, info = T.fit_and_evaluate(sales, used, val_weeks, test_weeks, train_weeks)
 

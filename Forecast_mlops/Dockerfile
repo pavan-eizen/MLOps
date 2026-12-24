@@ -7,7 +7,15 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt boto3
-COPY common features inference ingestion monitoring promotion training validation serving ./
+COPY common ./common
+COPY features ./features
+COPY inference ./inference
+COPY ingestion ./ingestion
+COPY monitoring ./monitoring
+COPY promotion ./promotion
+COPY training ./training
+COPY validation ./validation
+COPY serving ./serving
 ENV HOST=0.0.0.0 PORT=8000 PYTHONUNBUFFERED=1
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/api/health')"
