@@ -381,53 +381,77 @@
 
       <div class="card loop-card" style="margin-top:16px">
         <h3>The lifecycle as a loop</h3>
-        <p class="muted">Data flows left to right until a model becomes champion. The champion makes the forecasts, the forecasts are scored, and only when monitoring says accuracy has dropped does the loop go back to the start.</p>
+        <p class="muted">Data flows left to right until a model becomes champion. Every week the champion forecasts, new sales arrive and the forecast is scored, but the model is not retrained. The loop only goes back to the start when a retrain rule fires two weeks in a row, triage confirms the data is clean and the change is real, and a person approves.</p>
         <div class="loop-scroll">
-          <svg viewBox="0 0 1120 290" role="img" aria-label="Flow: ingestion, validation, features, training, register, gate, champion. Champion goes to predict, then monitor. Monitor sends a retrain arrow back to ingestion, only when it says so.">
+          <svg viewBox="0 0 1120 535" role="img" aria-label="Train row: ingestion, validation, features, training, register, gate, champion; a failed gate keeps the old champion. The champion runs inference every week. Monitor scores each forecast: if healthy the same model forecasts next week; if retrain rules fire in two weeks in a row, triage checks the data and the cause. Clean data with a real shift goes to a person for approval and then back to ingestion; bad data, a local problem or an unexplained error holds the loop.">
             <defs>
               <marker id="arrow-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b969c"/></marker>
               <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b86118"/></marker>
               <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#176b55"/></marker>
+              <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2563a8"/></marker>
+              <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7b4fb0"/></marker>
+              <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a33b31"/></marker>
             </defs>
 
-            <!-- top row: build and promote -->
-            <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" text-anchor="middle">
-              <g transform="translate(15,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Ingestion</text><text x="65" y="47" font-size="11" fill="#5e6d76">weekly data in</text></g>
-              <g transform="translate(175,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Validation</text><text x="65" y="47" font-size="11" fill="#5e6d76">stop broken data</text></g>
-              <g transform="translate(335,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Features</text><text x="65" y="47" font-size="11" fill="#5e6d76">past only, no leakage</text></g>
-              <g transform="translate(495,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Training</text><text x="65" y="47" font-size="11" fill="#5e6d76">vs baselines</text></g>
-              <g transform="translate(655,20)"><rect width="130" height="64" rx="12" style="fill:var(--purple-2);stroke:#d0bde9"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Register</text><text x="65" y="47" font-size="11" fill="#5e6d76">MLflow · challenger</text></g>
-              <g transform="translate(815,20)"><rect width="130" height="64" rx="12" style="fill:var(--purple-2);stroke:#d0bde9"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Gate</text><text x="65" y="47" font-size="11" fill="#5e6d76">golden set · rules</text></g>
-              <g transform="translate(975,20)"><rect width="130" height="64" rx="12" style="fill:var(--green-2);stroke:#b5d6c8;stroke-width:2"/><text x="65" y="28" font-size="15" font-weight="800" fill="#104f3e">Champion</text><text x="65" y="47" font-size="11" fill="#104f3e">the live model</text></g>
+            <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="10" font-weight="800" letter-spacing="1.2" fill="#8b969c">
+              <text x="15" y="13">TRAIN AND PROMOTE</text>
+              <text x="100" y="164">RUN EVERY WEEK: new data in, same model forecasts</text>
             </g>
 
-            <!-- arrows along the top row -->
+            <!-- top row: build and promote -->
+            <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" text-anchor="middle"><g transform="translate(15,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Ingestion</text><text x="65" y="47" font-size="11" fill="#5e6d76">weekly data in</text></g><g transform="translate(175,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Validation</text><text x="65" y="47" font-size="11" fill="#5e6d76">stop broken data</text></g><g transform="translate(335,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Features</text><text x="65" y="47" font-size="11" fill="#5e6d76">past only, no leakage</text></g><g transform="translate(495,20)"><rect width="130" height="64" rx="12" style="fill:var(--blue-2);stroke:#bad0e7;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Training</text><text x="65" y="47" font-size="11" fill="#5e6d76">vs baselines</text></g><g transform="translate(655,20)"><rect width="130" height="64" rx="12" style="fill:var(--purple-2);stroke:#d0bde9;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Register</text><text x="65" y="47" font-size="11" fill="#5e6d76">MLflow · challenger</text></g><g transform="translate(815,20)"><rect width="130" height="64" rx="12" style="fill:var(--purple-2);stroke:#d0bde9;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Gate</text><text x="65" y="47" font-size="11" fill="#5e6d76">golden set · rules</text></g><g transform="translate(975,20)"><rect width="130" height="64" rx="12" style="fill:var(--green-2);stroke:#b5d6c8;stroke-width:2"/><text x="65" y="28" font-size="15" font-weight="800" fill="#104f3e">Champion</text><text x="65" y="47" font-size="11" fill="#104f3e">the live model</text></g></g>
             <g stroke="#8b969c" stroke-width="2" fill="none" marker-end="url(#arrow-grey)">
               <line x1="147" y1="52" x2="173" y2="52"/><line x1="307" y1="52" x2="333" y2="52"/><line x1="467" y1="52" x2="493" y2="52"/>
               <line x1="627" y1="52" x2="653" y2="52"/><line x1="787" y1="52" x2="813" y2="52"/>
             </g>
             <line x1="947" y1="52" x2="973" y2="52" stroke="#176b55" stroke-width="2" marker-end="url(#arrow-green)"/>
 
-            <!-- champion down to predict -->
-            <line x1="1040" y1="86" x2="1040" y2="188" stroke="#176b55" stroke-width="2" marker-end="url(#arrow-green)"/>
-            <text x="1028" y="142" font-size="11" text-anchor="end" fill="#5e6d76" font-family="Inter, ui-sans-serif, system-ui, sans-serif">makes forecasts</text>
+            <!-- gate failure keeps the old champion -->
+            <line x1="880" y1="86" x2="880" y2="112" stroke="#a33b31" stroke-width="2" marker-end="url(#arrow-red)"/>
+            <text x="870" y="108" font-size="11" text-anchor="end" fill="#a33b31" font-family="Inter, ui-sans-serif, system-ui, sans-serif">fails: the old champion stays</text>
+
+            <!-- champion down to inference -->
+            <line x1="1040" y1="86" x2="1040" y2="173" stroke="#176b55" stroke-width="2" marker-end="url(#arrow-green)"/>
+            <text x="1028" y="134" font-size="11" text-anchor="end" fill="#5e6d76" font-family="Inter, ui-sans-serif, system-ui, sans-serif">makes forecasts</text>
 
             <!-- bottom row: run and watch -->
-            <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" text-anchor="middle">
-              <g transform="translate(975,190)"><rect width="130" height="64" rx="12" style="fill:var(--green-2);stroke:#b5d6c8"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Predict</text><text x="65" y="47" font-size="11" fill="#5e6d76">forecast, save it</text></g>
-              <g transform="translate(775,190)"><rect width="130" height="64" rx="12" style="fill:var(--amber-2);stroke:#e3c995"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Monitor</text><text x="65" y="47" font-size="11" fill="#5e6d76">score vs real sales</text></g>
+            <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" text-anchor="middle"><g transform="translate(975,175)"><rect width="130" height="64" rx="12" style="fill:var(--green-2);stroke:#b5d6c8;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Inference</text><text x="65" y="47" font-size="11" fill="#5e6d76">forecast, save it</text></g><g transform="translate(815,175)"><rect width="130" height="64" rx="12" style="fill:var(--amber-2);stroke:#e3c995;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Monitor</text><text x="65" y="47" font-size="11" fill="#5e6d76">score vs real sales</text></g><g transform="translate(655,175)"><rect width="130" height="64" rx="12" style="fill:var(--amber-2);stroke:#e3c995;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Triage</text><text x="65" y="47" font-size="11" fill="#5e6d76">clean data? cause?</text></g><g transform="translate(495,175)"><rect width="130" height="64" rx="12" style="fill:var(--amber-2);stroke:#e3c995;stroke-width:1"/><text x="65" y="28" font-size="15" font-weight="800" fill="#12212b">Approve</text><text x="65" y="47" font-size="11" fill="#5e6d76">a person · cooldown</text></g><g transform="translate(630,305)"><rect width="180" height="56" rx="12" style="fill:#f6dfdc;stroke:#e3b8b2;stroke-width:1"/><text x="90" y="28" font-size="15" font-weight="800" fill="#a33b31">HOLD: no retrain</text><text x="90" y="47" font-size="11" fill="#5e6d76">fix data / investigate</text></g></g>
+            <g stroke="#8b969c" stroke-width="2" fill="none" marker-end="url(#arrow-grey)">
+              <line x1="973" y1="207" x2="947" y2="207"/>
             </g>
-            <line x1="973" y1="222" x2="907" y2="222" stroke="#8b969c" stroke-width="2" marker-end="url(#arrow-grey)"/>
+            <g stroke="#b86118" stroke-width="2" fill="none" marker-end="url(#arrow-amber)">
+              <line x1="813" y1="207" x2="787" y2="207"/><line x1="653" y1="207" x2="627" y2="207"/>
+            </g>
 
-            <!-- retrain loop back to ingestion -->
-            <path d="M773 222 H80 V88" fill="none" stroke="#b86118" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow-amber)"/>
+            <!-- healthy: same model keeps forecasting -->
+            <path d="M880 241 V268 H1040 V243" fill="none" stroke="#176b55" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-green)"/>
+            <text x="1000" y="288" font-size="11" text-anchor="middle" fill="#176b55" font-family="Inter, ui-sans-serif, system-ui, sans-serif">healthy: same model, next week</text>
+
+            <!-- triage can stop the loop -->
+            <line x1="720" y1="241" x2="720" y2="303" stroke="#a33b31" stroke-width="2" marker-end="url(#arrow-red)"/>
+            <text x="710" y="274" font-size="10" text-anchor="end" fill="#a33b31" font-family="Inter, ui-sans-serif, system-ui, sans-serif">bad data · local · unexplained</text>
+
+            <!-- approved retrain loops back to ingestion -->
+            <path d="M493 207 H80 V88" fill="none" stroke="#b86118" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow-amber)"/>
             <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" text-anchor="middle">
-              <text x="426" y="212" font-size="14" font-weight="800" fill="#b86118">retrain</text>
-              <text x="426" y="244" font-size="12" fill="#5e6d76">only when monitor says so: accuracy dropped 2 weeks in a row</text>
+              <text x="286" y="196" font-size="14" font-weight="800" fill="#b86118">retrain</text>
+              <text x="286" y="228" font-size="12" fill="#5e6d76">only a clean, real shift, approved by a person</text>
+              <text x="286" y="245" font-size="12" fill="#5e6d76">new weeks in, validated, a new model, tested on the gate</text>
             </g>
+          
+            <!-- where the numbers go -->
+            <text x="140" y="404" font-size="10" font-weight="800" letter-spacing="1.2" fill="#8b969c" font-family="Inter, ui-sans-serif, system-ui, sans-serif">WHERE THE NUMBERS GO: WHAT EACH TOOL SHOWS</text>
+            <path d="M830 241 V380 H120 V410" fill="none" stroke="#2563a8" stroke-width="2" stroke-dasharray="3 4" marker-end="url(#arrow-blue)"/>
+            <text x="475" y="372" font-size="11" text-anchor="middle" fill="#2563a8" font-family="Inter, ui-sans-serif, system-ui, sans-serif">Monitor also logs every week to MLflow</text>
+            <line x1="880" y1="268" x2="880" y2="410" stroke="#7b4fb0" stroke-width="2" stroke-dasharray="3 4" marker-end="url(#arrow-purple)"/>
+            <text x="890" y="344" font-size="11" fill="#7b4fb0" font-family="Inter, ui-sans-serif, system-ui, sans-serif">Monitor pushes WMAPE, bias, PSI</text>
+            <g stroke="#8b969c" stroke-width="2" fill="none" marker-end="url(#arrow-grey)">
+              <line x1="243" y1="466" x2="263" y2="466"/><line x1="666" y1="466" x2="646" y2="466"/><line x1="895" y1="466" x2="915" y2="466"/>
+            </g>
+            <g font-family="Inter, ui-sans-serif, system-ui, sans-serif" text-anchor="middle"><g transform="translate(6,412)"><rect width="235" height="108" rx="12" style="fill:var(--blue-2);stroke:#bad0e7"/><text x="117.5" y="24" font-size="13.5" font-weight="800" fill="#12212b">MLflow  :5001</text><text x="117.5" y="44" font-size="10.5" fill="#44525a">versions · champion alias · gate tags</text><text x="117.5" y="60" font-size="10.5" fill="#44525a">one monitoring run per version:</text><text x="117.5" y="76" font-size="10.5" fill="#44525a">WMAPE · bias · PSI, by week</text><text x="117.5" y="99" font-size="10" font-style="italic" fill="#7a8890">from: Training · Gate · Monitor</text></g><g transform="translate(265,412)"><rect width="175" height="108" rx="12" style="fill:var(--green-2);stroke:#b5d6c8"/><text x="87.5" y="24" font-size="13.5" font-weight="800" fill="#12212b">Model health page</text><text x="87.5" y="44" font-size="10.5" fill="#44525a">:8000/health, read-only</text><text x="87.5" y="60" font-size="10.5" fill="#44525a">status · rules · triage</text><text x="87.5" y="76" font-size="10.5" fill="#44525a">check a week · check a plan</text><text x="87.5" y="99" font-size="10" font-style="italic" fill="#7a8890">from: MLflow + forecast files</text></g><g transform="translate(464,412)"><rect width="180" height="108" rx="12" style="fill:var(--amber-2);stroke:#e3c995"/><text x="90" y="24" font-size="13.5" font-weight="800" fill="#12212b">Alertmanager  :9093</text><text x="90" y="44" font-size="10.5" fill="#44525a">sends the alerts to a log</text><text x="90" y="60" font-size="10.5" fill="#44525a">(alerts.log); email or Slack</text><text x="90" y="76" font-size="10.5" fill="#44525a">is set in the config</text><text x="90" y="99" font-size="10" font-style="italic" fill="#7a8890">from: Prometheus alert rules</text></g><g transform="translate(668,412)"><rect width="225" height="108" rx="12" style="fill:var(--purple-2);stroke:#d0bde9"/><text x="112.5" y="24" font-size="13.5" font-weight="800" fill="#12212b">Pushgateway → Prometheus</text><text x="112.5" y="44" font-size="10.5" fill="#44525a">:9091 → :9090, scrape every 15 s</text><text x="112.5" y="60" font-size="10.5" fill="#44525a">forecast_wmape_percent, bias, PSI</text><text x="112.5" y="76" font-size="10.5" fill="#44525a">rules: retrain recommended, drift</text><text x="112.5" y="99" font-size="10" font-style="italic" fill="#7a8890">from: Monitor (pushed each week)</text></g><g transform="translate(917,412)"><rect width="195" height="108" rx="12" style="fill:#eef0ef;stroke:#cfd4d1"/><text x="97.5" y="24" font-size="13.5" font-weight="800" fill="#12212b">Grafana  :3000</text><text x="97.5" y="44" font-size="10.5" fill="#44525a">WMAPE and bias per week</text><text x="97.5" y="60" font-size="10.5" fill="#44525a">latest WMAPE · retrain flag</text><text x="97.5" y="76" font-size="10.5" fill="#44525a">PSI by signal · drift type</text><text x="97.5" y="99" font-size="10" font-style="italic" fill="#7a8890">from: Prometheus</text></g></g>
           </svg>
         </div>
-        <p class="arrow-note">Solid arrows: normal flow. Dashed amber arrow: the retrain loop. Nothing retrains automatically; <code>monitor.py</code> only recommends it.</p>
+        <p class="arrow-note">Solid arrows: normal flow. Amber: a possible retrain (rules: accuracy, bias, or worse than “same as last week”, each in both of the last 2 weeks). Red: stops. A retrain restarts at ingestion because the new weeks must be validated and the features rebuilt; the new model replaces the champion only if it passes the gate. Nothing retrains automatically; <code>monitor.py</code> only recommends it. The bottom row shows where the numbers land: every week the monitor logs to MLflow and pushes to Prometheus, Grafana charts them, Alertmanager sends the alerts, and the health page reads MLflow and the saved forecasts.</p>
       </div>
     </section>
 
