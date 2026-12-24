@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model health</title>
+  <style>
+    :root { --ink:#12212b; --muted:#5e6d76; --paper:#f6f3ec; --card:#fffdf8; --line:#d9d5ca; --green:#176b55; --green-2:#dceee7;
+            --blue:#2563a8; --blue-2:#e1ecf8; --amber:#b86118; --amber-2:#f7e8d5; --red:#a33b31; --red-2:#f6dfdc; --purple:#6f4aa8; --purple-2:#ece4f7; }
+    * { box-sizing: border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .shell { width:min(1100px, calc(100% - 32px)); margin-inline:auto; }
+    header { padding:34px 0 14px; }
+    h1 { margin:0 0 6px; font-size:clamp(1.8rem,4vw,2.5rem); letter-spacing:-.03em; }
+    h2 { margin:0 0 6px; font-size:1.15rem; } h3 { margin:18px 0 6px; font-size:.95rem; }
+    .muted { color:var(--muted); } .small { font-size:.86rem; }
+    nav a { color:var(--blue); font-weight:800; text-decoration:none; margin-right:16px; } nav a.here { color:var(--ink); }
+    .card { padding:22px 24px; margin-bottom:16px; border:1px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 10px 30px rgba(30,43,50,.07); }
+    .banner { padding:22px 24px; margin-bottom:16px; border-radius:16px; border:2px solid; }
+    .banner.HEALTHY { background:var(--green-2); border-color:var(--green); } .banner.WATCH { background:var(--amber-2); border-color:var(--amber); }
+    .banner.RETRAIN { background:var(--red-2); border-color:var(--red); } .banner.NO_DATA, .banner.UNKNOWN { background:#ecebe6; border-color:var(--muted); }
+    .banner .tag { display:inline-block; padding:3px 12px; border-radius:99px; font-weight:900; font-size:.8rem; letter-spacing:.06em; color:white; }
+    .HEALTHY .tag { background:var(--green); } .WATCH .tag { background:var(--amber); } .RETRAIN .tag { background:var(--red); } .NO_DATA .tag, .UNKNOWN .tag { background:var(--muted); }
+    .banner h2 { margin:10px 0 6px; font-size:1.4rem; } .banner ul { margin:8px 0 0; padding-left:20px; }
+    .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px; }
+    .tile { padding:12px 14px; border-radius:12px; background:rgba(255,255,255,.65); } .tile b { display:block; font-size:1.7rem; letter-spacing:-.03em; line-height:1.15; }
+    .tile span { font-size:.76rem; color:var(--muted); text-transform:uppercase; font-weight:800; letter-spacing:.05em; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+    label { display:block; margin:0 0 4px; font-size:.78rem; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    select, input[type=file] { padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:white; font:inherit; }
+    button { padding:10px 18px; border:0; border-radius:10px; background:var(--green); color:white; font:inherit; font-weight:800; cursor:pointer; }
+    button.secondary { background:#e9e8e3; color:var(--ink); } button:disabled { opacity:.55; cursor:wait; }
+    a.btn { padding:10px 14px; border-radius:10px; background:#e9e8e3; color:var(--ink); font-weight:800; text-decoration:none; font-size:.9rem; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-variant-numeric:tabular-nums; }
+    th, td { padding:7px 9px; text-align:right; border-bottom:1px solid var(--line); } th { color:var(--muted); font-size:.74rem; text-transform:uppercase; }
+    th:first-child, td:first-child { text-align:left; }
+    .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:.76rem; font-weight:800; }
+    .pill.ok { background:var(--green-2); color:var(--green); } .pill.bad { background:var(--red-2); color:var(--red); } .pill.warn { background:var(--amber-2); color:var(--amber); }
+    .error { margin-top:12px; padding:12px 14px; border-radius:12px; background:var(--red-2); color:var(--red); font-weight:700; }
+    .result { margin-top:14px; }
+    svg text { font:11px ui-sans-serif, system-ui, sans-serif; fill:var(--muted); }
+    .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:.8rem; color:var(--muted); margin-top:4px; }
+    .legend i { display:inline-block; width:14px; height:3px; margin-right:5px; vertical-align:middle; border-radius:2px; }
+    footer { padding:6px 0 50px; color:var(--muted); font-size:.85rem; }
+    @media (max-width:760px) { .grid2, .tiles { grid-template-columns:1fr 1fr; } .grid2 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <nav><a href="/">Forecast</a><a class="here" href="/health">Model health</a><a href="/docs">API</a></nav>
+    <h1>Model health</h1>
+    <div class="muted">Is the champion still working, and does it need a retrain? Read-only: this page never changes the registry, the forecasts or the data.</div>
+  </header>
+
+  <div class="card bar">
+    <div><label for="version">Model version</label><select id="version"></select></div>
+    <button id="refresh" class="secondary">Refresh</button>
+    <span class="muted small" id="stamp"></span>
+  </div>
+
+  <div id="banner"></div>
+
+  <div class="card">
+    <h2>Accuracy over the weeks</h2>
+    <div class="muted small">Each point is one forecast week, scored against what really sold. WMAPE = total absolute error / total units (lower is better).</div>
+    <div id="chart-wmape"></div>
+    <div class="grid2">
+      <div><h3>Bias (forecast too high above 0, too low below)</h3><div id="chart-bias"></div></div>
+      <div><h3>Input and target drift (PSI)</h3><div id="chart-psi"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Why this status</h2>
+    <div class="muted small">A retrain rule fires only when it is breached in <b>each</b> of the last two weeks, so one odd week (a holiday, a glitch) never triggers it.</div>
+    <div id="rules"></div>
+    <div id="flags"></div>
+    <div id="triage"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Check a week now</h2>
+      <div class="muted small">Pick a saved forecast whose real sales are in; it is scored on the spot. Nothing is logged.</div>
+      <div class="bar" style="margin-top:12px"><div><label for="week">Forecast week</label><select id="week"></select></div><button id="check">Check</button></div>
+      <div id="week-out" class="result"></div>
+    </div>
+    <div class="card">
+      <h2>Before you forecast: check the plan</h2>
+      <div class="muted small">Upload next week's plan (store_id, product_id, promo_flag, price). It is compared with the last 52 weeks, and the forecast total is compared with recent weeks.</div>
+      <div class="bar" style="margin-top:12px"><div><label for="plan">Plan csv</label><input id="plan" type="file" accept=".csv"></div><button id="plan-go">Check</button><a class="btn" href="/api/example-plan">Example plan (last week’s)</a></div>
+      <div id="plan-out" class="result"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Model versions</h2>
+    <div id="versions"></div>
+  </div>
+  <footer>Thresholds come from monitoring/monitor.py and monitoring/drift.py, the same code the weekly job runs.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, props = {}, ...kids) { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; }
+async function api(path, opts) {
+  const r = await fetch(path, opts); const t = await r.text(); let d; try { d = JSON.parse(t); } catch { d = null; }
+  if (!r.ok) throw new Error((d && d.detail) ? (typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail)) : `HTTP ${r.status}`);
+  return d;
+}
+const showError = (box, e) => box.replaceChildren(el('div', { className: 'error', textContent: e.message || String(e) }));
+const fx = (v, d = 2) => v == null ? '–' : Number(v).toFixed(d);
+const pill = (text, cls) => el('span', { className: 'pill ' + cls, textContent: text });
+
+// ---- a small line chart: series [{name,color,pts:[[x,y]]}], hlines [{y,label,color}], band [lo,hi]
+function lineChart(series, { hlines = [], band = null, W = 520, H = 210, yfmt = v => v.toFixed(1), height = H } = {}) {
+  const pad = { l: 44, r: 24, t: 12, b: 26 }, s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('width', '100%'); s.setAttribute('role', 'img');
+  const mk = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; s.append(n); return n; };
+  const xs = series.flatMap(q => q.pts.map(p => p[0])), ys = [...series.flatMap(q => q.pts.map(p => p[1])), ...hlines.map(h => h.y), ...(band || [])];
+  if (!xs.length) { mk('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, 'no data yet'); return s; }
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (x0 === x1) { x0 -= 1; x1 += 1; } const m = (y1 - y0) * 0.1 || 1; y0 -= m; y1 += m;
+  const X = x => pad.l + (x - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = y => H - pad.b - (y - y0) / (y1 - y0) * (H - pad.t - pad.b);
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; mk('line', { x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v), stroke: '#e6e2d8' }); mk('text', { x: pad.l - 6, y: Y(v) + 4, 'text-anchor': 'end' }, yfmt(v)); }
+  if (band) mk('rect', { x: pad.l, width: W - pad.l - pad.r, y: Y(band[1]), height: Math.abs(Y(band[0]) - Y(band[1])), fill: '#176b55', opacity: .1 });
+  const uniq = [...new Set(xs)].sort((a, b) => a - b), step = Math.ceil(uniq.length / 8);
+  uniq.forEach((w, i) => { if (i % step === 0 || i === uniq.length - 1) mk('text', { x: X(w), y: H - 8, 'text-anchor': 'middle' }, 'w' + w); });
+  hlines.forEach(h => { mk('line', { x1: pad.l, x2: W - pad.r, y1: Y(h.y), y2: Y(h.y), stroke: h.color, 'stroke-dasharray': '5 4', 'stroke-width': 1.5 }); mk('text', { x: W - pad.r - 2, y: Y(h.y) - 4, 'text-anchor': 'end', fill: h.color }, h.label); });
+  series.forEach(q => {
+    if (q.pts.length > 1) mk('polyline', { points: q.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' '), fill: 'none', stroke: q.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+    q.pts.forEach(p => { const c = mk('circle', { cx: X(p[0]), cy: Y(p[1]), r: 3.5, fill: q.color }); const t = document.createElementNS(NS, 'title'); t.textContent = `${q.name}: week ${p[0]} = ${yfmt(p[1])}`; c.append(t); });
+  });
+  return s;
+}
+const legend = items => el('div', { className: 'legend' }, ...items.map(([c, t]) => el('span', {}, Object.assign(el('i'), { style: `background:${c}` }), t)));
+
+// ---- overview
+async function loadVersions() {
+  const v = await api('/api/monitor/versions'); const sel = $('version'), keep = sel.value;
+  sel.replaceChildren(...v.versions.map(x => el('option', { value: x.version, textContent: `v${x.version}${x.aliases.length ? ' (' + x.aliases.join(', ') + ')' : ''}` })));
+  sel.value = keep && v.versions.some(x => x.version === keep) ? keep : v.champion;
+  const body = el('tbody');
+  v.versions.forEach(x => body.append(el('tr', {}, el('td', { textContent: 'v' + x.version }), el('td', { textContent: x.aliases.join(', ') || '–' }),
+    el('td', {}, x.gate_passed === 'True' ? pill('passed', 'ok') : x.gate_passed ? pill('rejected', 'bad') : pill('no gate', 'warn')),
+    el('td', { textContent: fx(x.golden_wmape) }), el('td', { textContent: x.golden_version || '–' }), el('td', { textContent: x.failed_rules || '' }))));
+  $('versions').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ...['Version', 'Alias', 'Gate', 'Golden WMAPE %', 'Golden set', 'Failed rules'].map(t => el('th', { textContent: t })))), body));
+}
+
+function renderBanner(o) {
+  const tiles = [];
+  if (o.latest) tiles.push(['Latest WMAPE', fx(o.latest.wmape) + '%'], ['Latest bias', (o.latest.bias > 0 ? '+' : '') + fx(o.latest.bias) + '%'],
+    ['Rolling 4-week WMAPE', fx(o.rolling_wmape) + '%'], ['Reference (golden)', fx(o.reference_wmape) + '%']);
+  $('banner').replaceChildren(el('div', { className: 'banner ' + o.status },
+    el('span', { className: 'tag', textContent: o.status.replace('_', ' ') }), el('h2', { textContent: o.headline }),
+    el('ul', {}, ...o.advice.map(a => el('li', { textContent: a }))),
+    ...(tiles.length ? [el('div', { className: 'tiles' }, ...tiles.map(([k, v]) => el('div', { className: 'tile' }, el('b', { textContent: v }), el('span', { textContent: k }))))] : [])));
+}
+
+function renderCharts(o) {
+  const w = o.weeks, th = o.thresholds;
+  const wm = [{ name: 'model', color: '#2563a8', pts: w.map(x => [x.week, x.wmape]) }, { name: 'same as last week', color: '#8a8f94', pts: w.map(x => [x.week, x.baseline_wmape]) }];
+  const hl = o.reference_wmape != null ? [{ y: o.reference_wmape, label: 'reference', color: '#176b55' }, { y: o.reference_wmape + th.wmape_margin, label: 'retrain limit', color: '#a33b31' }] : [];
+  $('chart-wmape').replaceChildren(lineChart(wm, { hlines: hl, W: 1000, H: 230, yfmt: v => v.toFixed(1) + '%' }), legend([['#2563a8', 'model WMAPE'], ['#8a8f94', "naive 'same as last week'"], ['#176b55', 'reference'], ['#a33b31', 'retrain limit']]));
+  $('chart-bias').replaceChildren(lineChart([{ name: 'bias', color: '#6f4aa8', pts: w.map(x => [x.week, x.bias]) }],
+    { hlines: [{ y: th.bias_limit, label: '+' + th.bias_limit, color: '#a33b31' }, { y: -th.bias_limit, label: '−' + th.bias_limit, color: '#a33b31' }, { y: 0, label: '', color: '#b8b3a6' }], band: [-th.bias_limit, th.bias_limit], yfmt: v => v.toFixed(0) + '%' }));
+  const names = { price_ratio: ['#2563a8', 'price'], promo_flag: ['#b86118', 'promo share'], rel_units: ['#a33b31', 'units (target)'], concept_promo: ['#6f4aa8', 'concept: promo'], concept_regular: ['#176b55', 'concept: regular'], promo_depth: ['#8a6d1f', 'promo depth'] };
+  const ser = Object.entries(names).map(([k, [c, n]]) => ({ name: n, color: c, pts: (o.psi || []).filter(r => r[k] != null).map(r => [r.week, r[k]]) })).filter(q => q.pts.length);
+  $('chart-psi').replaceChildren(lineChart(ser, { hlines: [{ y: th.psi_watch, label: 'watch', color: '#b86118' }, { y: th.psi_drift, label: 'drift', color: '#a33b31' }], yfmt: v => v.toFixed(2) }), legend(ser.map(q => [q.color, q.name])));
+}
+
+function renderRules(o) {
+  if (!o.rules || !o.rules.length) { $('rules').replaceChildren(el('p', { className: 'muted', textContent: 'No rule results yet.' })); $('flags').replaceChildren(); $('triage').replaceChildren(); return; }
+  const body = el('tbody');
+  o.rules.forEach(r => body.append(el('tr', {}, el('td', { textContent: r.text }),
+    ...r.per_week.map(p => el('td', { textContent: `w${p.week}: ${fx(p.value)}` }, ' ', pill(p.breached ? 'breached' : 'ok', p.breached ? 'bad' : 'ok'))),
+    el('td', {}, r.fired ? pill('FIRED', 'bad') : r.breached_now ? pill('1 week only', 'warn') : pill('ok', 'ok')))));
+  $('rules').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Retrain rule' }), el('th', { textContent: 'Second to last week' }), el('th', { textContent: 'Last week' }), el('th', { textContent: 'Result' }))), body));
+  $('flags').replaceChildren(el('h3', { textContent: 'Drift early warnings' }),
+    ...(o.drift_flags.length ? o.drift_flags.map(d => el('p', {}, pill(d.level, d.level === 'DRIFT' ? 'bad' : 'warn'), ` ${d.type.replace(/_/g, ' ')} drift: ${d.evidence}. `, el('b', { textContent: d.action }))) : [el('p', { className: 'muted', textContent: 'None: inputs and target look like the last 52 weeks. (Drift alone never triggers a retrain.)' })]));
+  const t = o.triage;
+  if (!t) { $('triage').replaceChildren(); return; }
+  if (t.error) { showError($('triage'), new Error(t.error)); return; }
+  const body2 = el('tbody');
+  t.checks.forEach(c => body2.append(el('tr', {}, el('td', { textContent: c.check }), el('td', {}, pill(c.ok ? 'ok' : 'problem', c.ok ? 'ok' : 'bad')), el('td', { style: 'text-align:left', textContent: Array.isArray(c.detail) ? c.detail.join('; ') : c.detail }))));
+  $('triage').replaceChildren(el('h3', { textContent: 'Triage: find the cause before retraining' }),
+    el('p', {}, pill(t.verdict, t.proceed_to_retrain ? 'warn' : 'bad'), t.proceed_to_retrain ? ' the data is clean and the error is broad: a retrain is justified.' : ' do not retrain yet.'),
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Check' }), el('th', { textContent: 'Result' }), el('th', { textContent: 'Detail' }))), body2));
+}
+
+async function loadOverview() {
+  try {
+    const o = await api('/api/monitor/overview?version=' + encodeURIComponent($('version').value));
+    renderBanner(o);
+    if (o.weeks.length) { renderCharts(o); renderRules(o); }
+    else for (const id of ['chart-wmape', 'chart-bias', 'chart-psi', 'rules', 'flags', 'triage']) $(id).replaceChildren();
+    $('stamp').textContent = 'updated ' + new Date().toLocaleTimeString();
+  } catch (e) { showError($('banner'), e); }
+}
+
+// ---- check a week
+async function loadWeeks() {
+  const w = (await api('/api/monitor/weeks')).weeks;
+  $('week').replaceChildren(...w.map(x => el('option', { value: x.week, disabled: !x.has_actuals, textContent: `week ${x.week} · v${x.model_version}${x.has_actuals ? '' : ' (no actuals yet)'}` })));
+  const ready = w.filter(x => x.has_actuals); if (ready.length) $('week').value = ready[ready.length - 1].week;
+  $('check').disabled = !ready.length;
+}
+$('check').addEventListener('click', async () => {
+  const out = $('week-out'), btn = $('check'); btn.disabled = true;
+  try {
+    const r = await api('/api/monitor/week/' + $('week').value);
+    const body = el('tbody');
+    r.checks.forEach(c => body.append(el('tr', {}, el('td', { textContent: c.check }), el('td', {}, pill(c.ok ? 'ok' : 'breached', c.ok ? 'ok' : 'bad')), el('td', { style: 'text-align:left', textContent: c.detail }))));
+    const sp = Object.entries(r.spread).map(([k, v]) => `${k}: top 20% carry ${(v.share * 100).toFixed(0)}% of the error${v.concentrated ? ' (concentrated: ' + v.top.slice(0, 6).join(', ') + ')' : ''}`);
+    const worst = r.by_store.slice(0, 5).map(s => `store ${s.store_id}: ${fx(s.wmape, 1)}%`).join(' · ');
+    out.replaceChildren(el('p', {}, el('b', { textContent: `Week ${r.week} · model v${r.model_version} · WMAPE ${fx(r.wmape)}% · bias ${r.bias > 0 ? '+' : ''}${fx(r.bias)}%` })),
+      el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Check' }), el('th', { textContent: 'Result' }), el('th', { textContent: 'Detail' }))), body),
+      el('p', { className: 'small', textContent: sp.join(' | ') }), el('p', { className: 'small', textContent: 'Worst stores: ' + worst }), el('p', { className: 'muted small', textContent: r.note }));
+  } catch (e) { showError(out, e); } finally { btn.disabled = false; }
+});
+
+// ---- plan check
+$('plan-go').addEventListener('click', async () => {
+  const out = $('plan-out'), f = $('plan').files[0];
+  if (!f) { showError(out, new Error('choose a plan csv first (or download the example plan)')); return; }
+  const btn = $('plan-go'); btn.disabled = true;
+  try {
+    const fd = new FormData(); fd.append('file', f);
+    const r = await api('/api/plan-check', { method: 'POST', body: fd });
+    const body = el('tbody');
+    r.checks.forEach(c => body.append(el('tr', {}, el('td', { textContent: c.name.replace(/_/g, ' ') }), el('td', {}, pill(c.status, c.status === 'stable' ? 'ok' : 'warn')),
+      el('td', { textContent: fx(c.psi, 3) }), el('td', { textContent: `${fx(c.usual, 2)} → ${fx(c.planned, 2)}` }))));
+    const fr = r.forecast_vs_recent;
+    out.replaceChildren(el('p', {}, pill(r.status, r.status === 'OK' ? 'ok' : 'warn'), ` ${r.advice}`),
+      el('p', { className: 'small', textContent: `Week ${r.week} · champion v${r.model_version} · ${r.rows} rows · forecast total ${Math.round(r.forecast_total)} units` + (fr ? ` (${(fr.ratio * 100).toFixed(0)}% of the recent weekly average ${Math.round(fr.recent_weekly_avg)})` : '') }),
+      el('table', {}, el('thead', {}, el('tr', {}, ...['Plan input', 'Status', 'PSI', 'Usual → planned'].map(t => el('th', { textContent: t })))), body));
+  } catch (e) { showError(out, e); } finally { btn.disabled = false; }
+});
+
+$('version').addEventListener('change', loadOverview);
+$('refresh').addEventListener('click', async () => { await loadVersions(); await Promise.all([loadOverview(), loadWeeks()]); });
+(async () => { try { await loadVersions(); await Promise.all([loadOverview(), loadWeeks()]); } catch (e) { showError($('banner'), e); } })();
+</script>
+</body>
+</html>

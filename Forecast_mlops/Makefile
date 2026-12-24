@@ -1,6 +1,6 @@
 # One place for the commands that CI and a person both run. Run from this folder.
 PY ?= python
-SUITES = validation.test_validate promotion.test_gate monitoring.test_monitor monitoring.test_drift serving.test_app
+SUITES = validation.test_validate promotion.test_gate monitoring.test_monitor monitoring.test_drift monitoring.test_triage serving.test_app serving.test_health
 
 .PHONY: data test
 data:          ## regenerate the synthetic history and the frozen golden v1 (both deterministic); never overwrites an existing golden

@@ -27,12 +27,13 @@ from pathlib import Path
 import mlflow
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from mlflow import MlflowClient
 from pydantic import BaseModel, Field, model_validator
 
 from features.features import KEYS
 from inference import predict as P
+from serving import health as H
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "static"
@@ -111,6 +112,68 @@ def create_app(tracking_uri: str | None = None, sales_path: str | Path | None = 
     @app.get("/", include_in_schema=False)
     def page():
         return FileResponse(STATIC / "index.html")
+
+    sales_path_ = Path(sales_path or os.environ.get("SALES_CSV") or ROOT / "work" / "sales.csv")
+    pred_dir = Path(os.environ.get("PRED_DIR") or sales_path_.parent / "predictions")
+
+    def read_only(fn, *a):
+        """Run a health helper and turn its expected failures into clean HTTP errors."""
+        try:
+            return fn(*a)
+        except LookupError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
+    @app.get("/health", include_in_schema=False)
+    def health_page():
+        return FileResponse(STATIC / "health.html")
+
+    @app.get("/api/monitor/versions")
+    def monitor_versions():
+        return {"champion": svc.version, "versions": H.clean(H.model_versions(svc.tracking_uri))}
+
+    @app.get("/api/monitor/overview")
+    def monitor_overview(version: str | None = None):
+        """Status of one model version (default: the champion): HEALTHY / WATCH / RETRAIN, the rules behind it and what to do."""
+        return H.overview(svc.tracking_uri, version or svc.version, H.load_sales(sales_path_), pred_dir)
+
+    @app.get("/api/monitor/weeks")
+    def monitor_weeks():
+        return {"weeks": H.forecast_weeks(H.load_sales(sales_path_), pred_dir)}
+
+    @app.get("/api/monitor/week/{week}")
+    def monitor_week(week: int):
+        """Score one saved forecast against the actuals now. Read-only: nothing is logged."""
+        return read_only(H.check_week, svc.tracking_uri, week, H.load_sales(sales_path_), pred_dir)
+
+    @app.get("/api/example-plan", include_in_schema=False)
+    def example_plan():
+        """A plan to try the checks with: last week's own price and promotion for every store-product (so it looks normal)."""
+        h = svc.history
+        last = h[h.week == h.week.max()][[*KEYS, "promo_flag", "price"]].sort_values(KEYS)
+        return Response(last.to_csv(index=False), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=example_plan.csv"})
+
+    @app.post("/api/plan-check")
+    async def plan_check(file: UploadFile = File(...)):
+        """BEFORE forecasting: upload the plan csv, get the forecast total and whether the plan / forecast look unusual."""
+        try:
+            df = pd.read_csv(io.BytesIO(await file.read()))
+        except Exception:
+            raise HTTPException(status_code=422, detail="could not read the file as csv")
+        missing = [c for c in P.PLAN_COLS if c not in df.columns]
+        if missing:
+            raise HTTPException(status_code=422, detail=f"plan is missing columns: {missing}")
+        try:
+            req = ForecastRequest(items=[Item(**r) for r in df[P.PLAN_COLS].to_dict("records")])
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"invalid plan: {e}")
+        plan = pd.DataFrame([i.model_dump() for i in req.items])
+        fc = svc.forecast(plan)
+        total = float(fc.pred.sum())
+        out = H.plan_check(svc.history, plan, total)
+        out.update(week=svc.week, model_version=svc.version, forecast_total=round(total, 2))
+        return out
 
     @app.get("/api/health")
     def health():

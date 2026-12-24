@@ -33,9 +33,15 @@ def split_weeks(df: pd.DataFrame, val_weeks: int | None = None, test_weeks: int 
     return val_end - v, val_end
 
 
-def split_by_time(df: pd.DataFrame, val_weeks: int | None = None, test_weeks: int | None = None):
+def split_by_time(df: pd.DataFrame, val_weeks: int | None = None, test_weeks: int | None = None, train_weeks: int | None = None):
+    """train_weeks = ROLLING WINDOW: train only on the newest `train_weeks` weeks before the validation block (None = all history).
+    The lag features are already computed from the full history, so a window does not lose lag_52 / roll_13."""
     train_end, val_end = split_weeks(df, val_weeks, test_weeks)
+    if train_weeks is not None and train_weeks < 1:
+        raise ValueError("train_weeks must be at least 1")
     train = df[df.week <= train_end]
+    if train_weeks is not None:
+        train = train[train.week > train_end - train_weeks]
     val = df[(df.week > train_end) & (df.week <= val_end)]
     test = df[df.week > val_end]
     return train, val, test
@@ -44,13 +50,14 @@ def split_by_time(df: pd.DataFrame, val_weeks: int | None = None, test_weeks: in
 PARAMS = dict(max_iter=300, learning_rate=0.05, loss="poisson", early_stopping=False, random_state=42)
 
 
-def fit_and_evaluate(sales: pd.DataFrame, params: dict | None = None, val_weeks: int | None = None, test_weeks: int | None = None):
+def fit_and_evaluate(sales: pd.DataFrame, params: dict | None = None, val_weeks: int | None = None, test_weeks: int | None = None,
+                     train_weeks: int | None = None):
     """Train on the early weeks, pick tree count on the validation block, score the last test block (see split_weeks).
     Returns (model, best_iter, test_with_predictions, results_table, by_store_wmape, info)."""
     feats = build_features(sales)
     check_no_leakage(sales, feats)
     data = feats.dropna(subset=FEATURES)
-    train, val, test = split_by_time(data, val_weeks, test_weeks)
+    train, val, test = split_by_time(data, val_weeks, test_weeks, train_weeks)
 
     model = HistGradientBoostingRegressor(**(params or PARAMS))
     model.fit(train[FEATURES], train[TARGET])
@@ -69,7 +76,7 @@ def fit_and_evaluate(sales: pd.DataFrame, params: dict | None = None, val_weeks:
     train_end, val_end = split_weeks(data, val_weeks, test_weeks)
     info = {"rows_train": len(train), "rows_val": len(val), "rows_test": len(test), "val_wmape": min(val_wmape),
             "train_start": int(train.week.min()), "train_end": train_end, "val_end": val_end, "last_week": int(data.week.max()),
-            "val_weeks": val_end - train_end, "test_weeks": int(data.week.max()) - val_end}
+            "train_weeks": train_weeks or 0, "val_weeks": val_end - train_end, "test_weeks": int(data.week.max()) - val_end}
     return model, best_iter, test, pd.DataFrame(rows), by_store, info
 
 

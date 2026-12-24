@@ -46,7 +46,7 @@ def git_commit() -> str:
 
 def track_run(sales: pd.DataFrame, data_sha: str, params: dict | None = None, tracking_uri: str | None = None,
               run_name: str = "hgb_poisson", data_file: str = "unknown", val_weeks: int | None = None,
-              test_weeks: int | None = None, golden_version: str | None = None):
+              test_weeks: int | None = None, golden_version: str | None = None, train_weeks: int | None = None):
     """Validate -> train -> record in MLflow -> register as a new version with alias `challenger`."""
     report = validate(sales)                         # Stage 2 gate: never train on data that fails validation
     if not report["ok"]:
@@ -56,10 +56,11 @@ def track_run(sales: pd.DataFrame, data_sha: str, params: dict | None = None, tr
     mlflow.set_tracking_uri(tracking_uri or os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{WORK / 'mlflow.db'}"))
     mlflow.set_experiment("weekly_forecast")
     with mlflow.start_run(run_name=run_name) as run:
-        model, best_iter, test, table, by_store, info = T.fit_and_evaluate(sales, used, val_weeks, test_weeks)
+        model, best_iter, test, table, by_store, info = T.fit_and_evaluate(sales, used, val_weeks, test_weeks, train_weeks)
 
         mlflow.log_params({**used, "best_iter": best_iter, "train_end_week": info["train_end"], "val_end_week": info["val_end"],
                             "last_week": info["last_week"], "val_weeks": info["val_weeks"], "test_weeks": info["test_weeks"],
+                            "train_weeks": info["train_weeks"],
                             "train_start": info["train_start"], "train_end": info["train_end"], "val_end": info["val_end"]})
         for _, r in table.iterrows():
             tag = {"Boosted trees": "model", "same as last week": "base_last_week", "same as 52 wks ago": "base_last_year"}[r["model"]]
@@ -87,6 +88,8 @@ def main():
     ap.add_argument("--data", default=str(WORK / "sales.csv"), help="sales csv to train on (default work/sales.csv)")
     ap.add_argument("--val-weeks", type=int, default=None, help=f"validation block size (default {T.VAL_WEEKS}); smaller after a drift")
     ap.add_argument("--test-weeks", type=int, default=None, help=f"test block size (default {T.TEST_WEEKS}); smaller after a drift")
+    ap.add_argument("--train-weeks", type=int, default=None, help="ROLLING WINDOW: train only on the newest N weeks before the validation "
+                                                                    "block (default: all history)")
     ap.add_argument("--golden", default=None, help="golden version to HOLD OUT: train only on weeks before it starts (use with a golden "
                                                      "built by `promotion.golden --from-data`)")
     a = ap.parse_args()
@@ -104,7 +107,7 @@ def main():
             raise SystemExit(f"nothing left to train on before golden {a.golden} starts (week {first})")
         print(f"holding out golden {a.golden} (from week {first}): training on weeks {int(sales.week.min())}-{int(sales.week.max())}")
     run_id, version, table = track_run(sales, sha256(csv), data_file=csv.name, val_weeks=a.val_weeks, test_weeks=a.test_weeks,
-                                       golden_version=a.golden)
+                                       golden_version=a.golden, train_weeks=a.train_weeks)
     print(table.round(2).to_string(index=False))
     print(f"\nrun {run_id} | registered {MODEL_NAME} v{version} -> alias 'challenger'")
 

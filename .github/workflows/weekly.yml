@@ -3,7 +3,8 @@
 # approves it in GitHub before anything is trained. The gate still decides promotion; nothing is promoted by hand.
 #
 # Needs (repo Settings > Secrets and variables): secrets MLFLOW_TRACKING_URI, PUSHGATEWAY_URL, AWS_ACCESS_KEY_ID,
-# AWS_SECRET_ACCESS_KEY, MLFLOW_S3_ENDPOINT_URL (optional, for MinIO); variable DATA_S3_URI (e.g. s3://forecast-data/prod).
+# AWS_SECRET_ACCESS_KEY (for MinIO: its access and secret keys), MLFLOW_S3_ENDPOINT_URL (the MinIO URL; leave unset for real S3); variable DATA_S3_URI (e.g. s3://forecast-data/prod).
+# Optional variable WEEKLY_RUNNER=self-hosted: run on a runner installed on the VM (so MLflow/MinIO can stay on localhost).
 # DATA_S3_URI holds sales.csv (history incl. last week's actuals), plan_next.csv and predictions/ (saved forecasts).
 name: weekly
 on:
@@ -23,7 +24,7 @@ env:
   AWS_DEFAULT_REGION: us-east-1
 jobs:
   monitor-and-forecast:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.WEEKLY_RUNNER || 'ubuntu-latest' }}   # set variable WEEKLY_RUNNER=self-hosted to run on the VM
     outputs:
       retrain: ${{ steps.run.outputs.retrain }}
     steps:
@@ -33,10 +34,11 @@ jobs:
       - run: pip install -r requirements.txt boto3
       - name: fetch data, plan and saved forecasts
         run: |
+          EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}   # MinIO (or any S3-compatible store) when the secret is set
           mkdir -p work/predictions
-          aws s3 cp "${{ vars.DATA_S3_URI }}/sales.csv" work/sales.csv
-          aws s3 cp "${{ vars.DATA_S3_URI }}/plan_next.csv" work/plan_next.csv
-          aws s3 sync "${{ vars.DATA_S3_URI }}/predictions" work/predictions
+          aws $EP s3 cp "${{ vars.DATA_S3_URI }}/sales.csv" work/sales.csv
+          aws $EP s3 cp "${{ vars.DATA_S3_URI }}/plan_next.csv" work/plan_next.csv
+          aws $EP s3 sync "${{ vars.DATA_S3_URI }}/predictions" work/predictions
       - id: run
         name: validate, score last week, forecast next week
         run: |
@@ -45,13 +47,24 @@ jobs:
           rc=0
           WEEK=${{ inputs.week || '$LAST' }} SALES_CSV=work/sales.csv NEXT_PLAN=work/plan_next.csv scripts/weekly.sh || rc=$?
           echo "monitor exit code: $rc"
-          if [ $rc -eq 2 ]; then echo "retrain=true" >> "$GITHUB_OUTPUT"; elif [ $rc -eq 0 ]; then echo "retrain=false" >> "$GITHUB_OUTPUT"; else exit $rc; fi
+          if [ $rc -eq 2 ]; then
+            # the monitor flagged a retrain: only go on if triage says it is a real, broad change in clean data
+            tri=0; python -m monitoring.triage --week ${{ inputs.week || '$LAST' }} --data work/sales.csv || tri=$?
+            if [ $tri -eq 0 ]; then echo "retrain=true" >> "$GITHUB_OUTPUT"
+            elif [ $tri -eq 4 ]; then echo "retrain=false" >> "$GITHUB_OUTPUT"; echo "::warning::retrain recommended but triage says HOLD - see the triage report artifact"
+            else exit $tri; fi
+          elif [ $rc -eq 0 ]; then echo "retrain=false" >> "$GITHUB_OUTPUT"; else exit $rc; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: triage-report, path: "Forecast_mlops/work/triage", if-no-files-found: ignore}
       - name: save the new forecast
-        run: aws s3 sync work/predictions "${{ vars.DATA_S3_URI }}/predictions"
+        run: |
+          EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}   # MinIO (or any S3-compatible store) when the secret is set
+          aws $EP s3 sync work/predictions "${{ vars.DATA_S3_URI }}/predictions"
   retrain:
     needs: monitor-and-forecast
     if: needs.monitor-and-forecast.outputs.retrain == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.WEEKLY_RUNNER || 'ubuntu-latest' }}   # set variable WEEKLY_RUNNER=self-hosted to run on the VM
     environment: retrain-approval          # required reviewers are set on this environment in GitHub
     steps:
       - uses: actions/checkout@v4
@@ -60,13 +73,16 @@ jobs:
       - run: pip install -r requirements.txt boto3
       - name: fetch data and the golden sets
         run: |
+          EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}   # MinIO (or any S3-compatible store) when the secret is set
           mkdir -p work/golden
-          aws s3 cp "${{ vars.DATA_S3_URI }}/sales.csv" work/sales.csv
-          aws s3 sync "${{ vars.DATA_S3_URI }}/golden" work/golden
+          aws $EP s3 cp "${{ vars.DATA_S3_URI }}/sales.csv" work/sales.csv
+          aws $EP s3 sync "${{ vars.DATA_S3_URI }}/golden" work/golden
       - name: golden (newest weeks) -> train challenger -> gate (promotes only if every rule passes)
         run: SALES_CSV=work/sales.csv scripts/retrain.sh | tee retrain_report.txt
       - name: keep the new golden set
-        run: aws s3 sync work/golden "${{ vars.DATA_S3_URI }}/golden"
+        run: |
+          EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}   # MinIO (or any S3-compatible store) when the secret is set
+          aws $EP s3 sync work/golden "${{ vars.DATA_S3_URI }}/golden"
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: retrain-report, path: "Forecast_mlops/retrain_report.txt\nForecast_mlops/work/gate_reports"}
