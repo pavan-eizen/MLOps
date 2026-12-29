@@ -17,7 +17,7 @@ from ingestion.data_gen import make_sales
 from training.train_tracked import track_run
 
 HERE = Path(__file__).resolve().parents[1]
-sales = pd.read_csv(HERE / "work" / "sales.csv")
+sales = pd.read_csv(os.environ.get("MLOPS_TEST_SALES", HERE / "work" / "sales.csv"))
 ok_count = 0
 
 

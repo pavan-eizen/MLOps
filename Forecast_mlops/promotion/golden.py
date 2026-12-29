@@ -20,6 +20,7 @@ create the next version from weeks AFTER all training data.
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -28,7 +29,7 @@ import pandas as pd
 from ingestion.data_gen import make_sales
 from features.features import FEATURES, KEYS, TARGET, build_features, check_no_leakage
 
-GOLDEN_DIR = Path(__file__).resolve().parents[1] / "work" / "golden"
+GOLDEN_DIR = Path(os.environ.get("MLOPS_GOLDEN_DIR", Path(__file__).resolve().parents[1] / "work" / "golden"))
 GOLDEN_SEED = 4242
 WEEKS = (121, 140)          # default weeks for golden_v1 when called without `weeks`
 N_WEEKS = 20                # length of a golden block

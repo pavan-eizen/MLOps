@@ -13,6 +13,8 @@ If a candidate looks better, put it through the real flow: train_tracked -> gate
 Every candidate is logged as a run in the MLflow experiment `model_comparison` (separate from `weekly_forecast`).
 """
 import argparse
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -80,14 +82,33 @@ def main() -> int:
     ap.add_argument("--no-log", action="store_true", help="print only; write nothing to MLflow")
     a = ap.parse_args()
 
-    sales = pd.read_csv(a.data)
+    data_path = Path(a.data).resolve()
+    if not data_path.exists():
+        raise SystemExit(f"data file not found: {data_path}; run `make data` first")
+    data_sha = hashlib.sha256(data_path.read_bytes()).hexdigest()
+    sales = pd.read_csv(data_path)
+    dataset = {
+        "path": str(data_path),
+        "sha256": data_sha,
+        "version": f"sha256:{data_sha[:16]}",
+        "rows": int(len(sales)),
+        "stores": int(sales.store_id.nunique()),
+        "products": int(sales.product_id.nunique()),
+        "first_week": int(sales.week.min()),
+        "last_week": int(sales.week.max()),
+    }
     version = a.golden or latest_version()
-    gold = load_golden(version, training_sales=sales)
-    data = build_features(sales).dropna(subset=FEATURES)
+    golden_info = golden_meta(version)
+    golden_start = int(golden_info["weeks"][0])
+    # Never let a real-data golden block leak into candidate training or the
+    # time-based test split. Synthetic golden sets are unchanged by this rule.
+    training_sales = sales[sales.week < golden_start]
+    gold = load_golden(version, training_sales=training_sales)
+    data = build_features(training_sales).dropna(subset=FEATURES)
     train, val, test = T.split_by_time(data)
     train_end, val_end = T.split_weeks(data)
     print(f"data weeks {int(data.week.min())}-{int(data.week.max())} | train <= {train_end} | validation <= {val_end} | "
-          f"test {val_end + 1}-{int(data.week.max())} | golden {version} weeks {golden_meta(version)['weeks']}\n")
+          f"test {val_end + 1}-{int(data.week.max())} | golden {version} weeks {golden_info['weeks']}\n")
 
     champ_model, champ_v = load_champion(a.tracking_uri)
     champ_g = gate.score(champ_model, gold)
@@ -102,7 +123,7 @@ def main() -> int:
         worst = max(g["by_store"][s] - champ_g["by_store"][s] for s in champ_g["by_store"])
         rows.append({"model": name, "test WMAPE": t["wmape"], "test bias": t["bias"], "golden WMAPE": g["wmape"],
                      "golden bias": g["bias"], "worst store vs champ": worst, "gate would": "PASS" if passed else "FAIL"})
-        runs.append((name, info, t, g, passed))
+        runs.append((name, model, info, t, g, passed))
 
     table = pd.DataFrame(rows)
     print(table.round(2).to_string(index=False))
@@ -115,12 +136,19 @@ def main() -> int:
     if not a.no_log:
         mlflow.set_tracking_uri(a.tracking_uri)
         mlflow.set_experiment(EXPERIMENT)
-        for name, info, t, g, passed in runs:
+        for name, model, info, t, g, passed in runs:
             with mlflow.start_run(run_name=name):
-                mlflow.log_params({"model": name, **info, "train_end_week": train_end, "val_end_week": val_end, "golden": version})
+                mlflow.log_params({"model": name, **info, "train_end_week": train_end, "val_end_week": val_end,
+                                   "golden": version, "dataset_rows": dataset["rows"],
+                                   "dataset_stores": dataset["stores"], "dataset_products": dataset["products"]})
                 mlflow.log_metrics({"test_wmape": t["wmape"], "test_bias": t["bias"], "golden_wmape": g["wmape"],
                                     "golden_bias": g["bias"], "champion_golden_wmape": champ_g["wmape"]})
-                mlflow.set_tags({"champion_version": str(champ_v), "gate_would_pass": str(passed), "registered": "no"})
+                mlflow.set_tags({"champion_version": str(champ_v), "gate_would_pass": str(passed), "registered": "no",
+                                 "dataset_version": dataset["version"], "dataset_sha256": data_sha,
+                                 "dataset_file": data_path.name})
+                mlflow.log_text(json.dumps(dataset, indent=2), "dataset_manifest.json")
+                mlflow.log_text(table.to_csv(index=False), "comparison.csv")
+                mlflow.sklearn.log_model(model, name="candidate_model")
         print(f"\nlogged {len(runs)} runs to MLflow experiment '{EXPERIMENT}' (nothing registered, champion unchanged)")
     return 0
 

@@ -24,7 +24,7 @@ from serving.app import create_app
 from training.train_tracked import track_run
 
 HERE = Path(__file__).resolve().parents[1]
-base_sales = pd.read_csv(HERE / "work" / "sales.csv")
+base_sales = pd.read_csv(os.environ.get("MLOPS_TEST_SALES", HERE / "work" / "sales.csv"))
 base_sales = base_sales[base_sales.week <= 120]
 ok_count = 0
 

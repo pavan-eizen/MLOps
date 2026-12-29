@@ -37,8 +37,8 @@ from monitoring import drift, metrics_push
 
 HERE = Path(__file__).resolve().parents[1]
 PRED_DIR = HERE / "work" / "predictions"
-MODEL_NAME = "weekly_forecast"
-EXPERIMENT = "weekly_forecast_monitoring"
+MODEL_NAME = os.environ.get("MLFLOW_MODEL_NAME", "weekly_forecast")
+EXPERIMENT = os.environ.get("MLFLOW_MONITORING_EXPERIMENT", "weekly_forecast_monitoring")
 WMAPE_MARGIN = 3.0      # WMAPE points above the reference
 BIAS_LIMIT = 5.0        # percent
 PERSIST = 2             # consecutive weeks a rule must be breached

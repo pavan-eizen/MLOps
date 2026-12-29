@@ -28,7 +28,7 @@ from common import metrics as M
 from features.features import FEATURES, TARGET
 from promotion.golden import golden_meta, latest_version, load_golden
 
-MODEL_NAME = "weekly_forecast"
+MODEL_NAME = os.environ.get("MLFLOW_MODEL_NAME", "weekly_forecast")
 MAX_OVERALL_REGRESSION = 1.0     # WMAPE points
 MAX_STORE_REGRESSION = 3.0       # WMAPE points, any single store
 BIAS_LIMIT = 5.0                 # percent

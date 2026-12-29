@@ -11,6 +11,7 @@ from prometheus_client import CollectorRegistry, Gauge, push_to_gateway
 
 JOB = "weekly_forecast_monitor"
 LEVEL = {"stable": 0, "WATCH": 1, "DRIFT": 2}
+_USE_ENV = object()
 
 
 def build_registry(version, score: dict, ref: float, action: str, psi: dict | None, drift_flags: list[dict] | None) -> CollectorRegistry:
@@ -37,8 +38,11 @@ def build_registry(version, score: dict, ref: float, action: str, psi: dict | No
     return reg
 
 
-def push(version, score: dict, ref: float, action: str, psi: dict | None, drift_flags: list[dict] | None, url: str | None = None) -> bool:
-    url = url or os.environ.get("PUSHGATEWAY_URL")
+def push(version, score: dict, ref: float, action: str, psi: dict | None, drift_flags: list[dict] | None,
+         url: str | None | object = _USE_ENV) -> bool:
+    """Push metrics; omitted ``url`` uses the environment, explicit ``None`` disables pushing."""
+    if url is _USE_ENV:
+        url = os.environ.get("PUSHGATEWAY_URL")
     if not url:
         return False
     try:

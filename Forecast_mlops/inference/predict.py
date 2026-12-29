@@ -31,7 +31,7 @@ from validation.validate import validate
 
 HERE = Path(__file__).resolve().parents[1]
 PRED_DIR = HERE / "work" / "predictions"
-MODEL_NAME = "weekly_forecast"
+MODEL_NAME = os.environ.get("MLFLOW_MODEL_NAME", "weekly_forecast")
 PLAN_COLS = [*KEYS, "promo_flag", "price"]
 SALES_COLS = [*KEYS, "week", "units", "price", "promo_flag"]
 
@@ -94,6 +94,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--plan", help="csv with store_id, product_id, promo_flag, price for the week to forecast")
     ap.add_argument("--synthetic-plan", action="store_true", help="DEMO: generate the plan from the synthetic data generator")
+    ap.add_argument("--last-week-plan", action="store_true", help="reuse the latest history price and promo for every store-product")
     ap.add_argument("--week", type=int, default=None, help="week to forecast (default: the week after the history)")
     ap.add_argument("--data", default=str(HERE / "work" / "sales.csv"))
     ap.add_argument("--tracking-uri", default=os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{HERE / 'work' / 'mlflow.db'}"))
@@ -103,10 +104,12 @@ def main():
     week = a.week or int(history.week.max()) + 1
     if a.synthetic_plan:
         plan = make_sales(week, week, noise_seed=week)[PLAN_COLS]          # demo: units are dropped, only promo/price are used
+    elif a.last_week_plan:
+        plan = history.loc[history.week == int(history.week.max()), PLAN_COLS].copy()
     elif a.plan:
         plan = pd.read_csv(a.plan)
     else:
-        raise SystemExit("give --plan FILE (or --synthetic-plan for the demo)")
+        raise SystemExit("give --plan FILE, --last-week-plan, or --synthetic-plan for the demo")
 
     # drift check on the PLAN, before forecasting: warns, never blocks (the forecast is still made and saved)
     for f, r in drift.check_plan(history, plan).items():

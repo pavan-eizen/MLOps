@@ -8,3 +8,4 @@ stack/bin/
 stack/data/
 stack/ls-venv/
 stack/grafana/provisioning/dashboards/d.yml
+data/m5/raw/

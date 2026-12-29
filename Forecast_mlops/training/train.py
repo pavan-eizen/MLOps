@@ -12,6 +12,8 @@ If LightGBM can't clearly beat both on the test weeks, the model is not worth de
 """
 import numpy as np
 import pandas as pd
+import argparse
+from pathlib import Path
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from common import metrics as M
@@ -81,7 +83,10 @@ def fit_and_evaluate(sales: pd.DataFrame, params: dict | None = None, val_weeks:
 
 
 def main():
-    sales = make_sales()                 # later: read work/sales.csv instead
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", default=str(Path(__file__).resolve().parents[1] / "work" / "sales.csv"))
+    a = ap.parse_args()
+    sales = pd.read_csv(a.data)
     model, best_iter, test, table, by_store, info = fit_and_evaluate(sales)
     print(f"rows  train {info['rows_train']:,} | val {info['rows_val']:,} | test {info['rows_test']:,}\n")
     print(table.round(2).to_string(index=False))

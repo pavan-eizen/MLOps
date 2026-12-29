@@ -1,6 +1,7 @@
 """Drift tests (monitoring/drift.py). Pure computation on synthetic data - no registry, nothing written.
 Run: python -m monitoring.test_drift"""
 from pathlib import Path
+import os
 
 import numpy as np
 import pandas as pd
@@ -9,7 +10,7 @@ from monitoring import drift
 from monitoring.stress_test import make_scenario
 
 HERE = Path(__file__).resolve().parents[1]
-history = pd.read_csv(HERE / "work" / "sales.csv")
+history = pd.read_csv(os.environ.get("MLOPS_TEST_SALES", HERE / "work" / "sales.csv"))
 ref = drift.Reference(history)
 ok_count = 0
 

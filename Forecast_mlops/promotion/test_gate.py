@@ -14,7 +14,7 @@ from training import train as T
 from training.train_tracked import track_run
 
 HERE = Path(__file__).resolve().parents[1]
-sales = pd.read_csv(HERE / "work" / "sales.csv")
+sales = pd.read_csv(os.environ.get("MLOPS_TEST_SALES", HERE / "work" / "sales.csv"))
 gold = golden.load_golden(training_sales=sales)
 ok_count = 0
 

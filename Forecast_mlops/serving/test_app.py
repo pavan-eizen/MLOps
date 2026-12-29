@@ -21,7 +21,7 @@ from serving.app import create_app
 from training.train_tracked import track_run
 
 HERE = Path(__file__).resolve().parents[1]
-SALES = HERE / "work" / "sales.csv"
+SALES = Path(os.environ.get("MLOPS_TEST_SALES", HERE / "work" / "sales.csv"))
 sales = pd.read_csv(SALES)
 ok_count = 0
 

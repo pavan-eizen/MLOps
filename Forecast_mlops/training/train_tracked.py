@@ -23,13 +23,12 @@ import pandas as pd
 from mlflow import MlflowClient
 
 from training import train as T
-from ingestion.data_gen import make_sales
 from promotion.golden import golden_meta
 from validation.validate import validate
 
 HERE = Path(__file__).resolve().parents[1]
 WORK = HERE / "work"
-MODEL_NAME = "weekly_forecast"
+MODEL_NAME = os.environ.get("MLFLOW_MODEL_NAME", "weekly_forecast")
 EXPERIMENT_NAME = os.environ.get("MLFLOW_EXPERIMENT_NAME", "weekly_forecast")
 
 
@@ -96,10 +95,8 @@ def main():
     a = ap.parse_args()
     csv = Path(a.data).resolve()
     WORK.mkdir(exist_ok=True)
-    if not csv.exists() and csv == WORK / "sales.csv":
-        make_sales().to_csv(csv, index=False)
     if not csv.exists():
-        raise SystemExit(f"data file not found: {csv}")
+        raise SystemExit(f"data file not found: {csv}; run `make data` to download and prepare M5 first")
     sales = pd.read_csv(csv)
     if a.golden:
         first = golden_meta(a.golden)["weeks"][0]
