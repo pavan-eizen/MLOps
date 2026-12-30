@@ -1,5 +1,5 @@
 # ONE-TIME seed of an empty registry + bucket (run it by hand from the Actions tab, once, before the first weekly run).
-# Trains v1, freezes golden v1, runs the gate, forecasts week 121, uploads sales.csv / golden / predictions to DATA_S3_URI.
+# Pulls the versioned M5 dataset from DVC, trains v1, freezes golden v1, runs the gate, and uploads golden/predictions artifacts.
 # Refuses (exit 3) if the registry already has a champion. Same secrets/variables as weekly.yml.
 name: bootstrap
 on: workflow_dispatch
@@ -9,6 +9,7 @@ defaults:
 env:
   MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
   MLFLOW_S3_ENDPOINT_URL: ${{ secrets.MLFLOW_S3_ENDPOINT_URL }}
+  DVC_S3_ENDPOINT_URL: ${{ secrets.DVC_S3_ENDPOINT_URL }}
   AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
   AWS_DEFAULT_REGION: us-east-1
@@ -20,11 +21,18 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip, cache-dependency-path: Forecast_mlops/requirements.txt}
       - run: pip install -r requirements.txt boto3
+      - name: pull versioned training data from DVC
+        run: |
+          export DVC_SITE_CACHE_DIR="$RUNNER_TEMP/dvc-site-cache"
+          if [ -n "${DVC_S3_ENDPOINT_URL:-}" ]; then
+            python -m dvc remote modify --local minio endpointurl "$DVC_S3_ENDPOINT_URL"
+          fi
+          python -m dvc pull work/sales.csv.dvc
+          test -s work/sales.csv
       - name: train v1, golden v1, gate, forecast week 121
         run: scripts/bootstrap.sh
       - name: upload the starting data
         run: |
           EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}
-          aws $EP s3 cp work/sales.csv "${{ vars.DATA_S3_URI }}/sales.csv"
           aws $EP s3 sync work/golden "${{ vars.DATA_S3_URI }}/golden"
           aws $EP s3 sync work/predictions "${{ vars.DATA_S3_URI }}/predictions"

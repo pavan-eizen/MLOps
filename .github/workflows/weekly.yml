@@ -3,9 +3,10 @@
 # approves it in GitHub before anything is trained. The gate still decides promotion; nothing is promoted by hand.
 #
 # Needs (repo Settings > Secrets and variables): secrets MLFLOW_TRACKING_URI, PUSHGATEWAY_URL, AWS_ACCESS_KEY_ID,
-# AWS_SECRET_ACCESS_KEY (for MinIO: its access and secret keys), MLFLOW_S3_ENDPOINT_URL (the MinIO URL; leave unset for real S3); variable DATA_S3_URI (e.g. s3://forecast-data/prod).
+# AWS_SECRET_ACCESS_KEY (for MinIO: its access and secret keys), MLFLOW_S3_ENDPOINT_URL (the MinIO URL; leave unset for real S3),
+# DVC_S3_ENDPOINT_URL (the DVC MinIO URL; use a reachable hostname for GitHub-hosted runners); variable DATA_S3_URI (e.g. s3://forecast-data/prod).
 # Optional variable WEEKLY_RUNNER=self-hosted: run on a runner installed on the VM (so MLflow/MinIO can stay on localhost).
-# DATA_S3_URI holds sales.csv (history incl. last week's actuals), plan_next.csv and predictions/ (saved forecasts).
+# DATA_S3_URI holds plan_next.csv, predictions/ (saved forecasts), and golden/ artifacts; the training dataset is pulled by DVC.
 name: weekly
 on:
   schedule: [{cron: "0 6 * * 1"}]
@@ -19,6 +20,7 @@ env:
   MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
   PUSHGATEWAY_URL: ${{ secrets.PUSHGATEWAY_URL }}
   MLFLOW_S3_ENDPOINT_URL: ${{ secrets.MLFLOW_S3_ENDPOINT_URL }}
+  DVC_S3_ENDPOINT_URL: ${{ secrets.DVC_S3_ENDPOINT_URL }}
   AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
   AWS_DEFAULT_REGION: us-east-1
@@ -32,11 +34,18 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip, cache-dependency-path: Forecast_mlops/requirements.txt}
       - run: pip install -r requirements.txt boto3
-      - name: fetch data, plan and saved forecasts
+      - name: pull versioned training data from DVC
+        run: |
+          export DVC_SITE_CACHE_DIR="$RUNNER_TEMP/dvc-site-cache"
+          if [ -n "${DVC_S3_ENDPOINT_URL:-}" ]; then
+            python -m dvc remote modify --local minio endpointurl "$DVC_S3_ENDPOINT_URL"
+          fi
+          python -m dvc pull work/sales.csv.dvc
+          test -s work/sales.csv
+      - name: fetch plan and saved forecasts
         run: |
           EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}   # MinIO (or any S3-compatible store) when the secret is set
           mkdir -p work/predictions
-          aws $EP s3 cp "${{ vars.DATA_S3_URI }}/sales.csv" work/sales.csv
           aws $EP s3 cp "${{ vars.DATA_S3_URI }}/plan_next.csv" work/plan_next.csv
           aws $EP s3 sync "${{ vars.DATA_S3_URI }}/predictions" work/predictions
       - id: run
@@ -71,11 +80,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip, cache-dependency-path: Forecast_mlops/requirements.txt}
       - run: pip install -r requirements.txt boto3
-      - name: fetch data and the golden sets
+      - name: pull versioned training data and fetch golden sets
         run: |
+          export DVC_SITE_CACHE_DIR="$RUNNER_TEMP/dvc-site-cache"
+          if [ -n "${DVC_S3_ENDPOINT_URL:-}" ]; then
+            python -m dvc remote modify --local minio endpointurl "$DVC_S3_ENDPOINT_URL"
+          fi
+          python -m dvc pull work/sales.csv.dvc
           EP=${MLFLOW_S3_ENDPOINT_URL:+--endpoint-url $MLFLOW_S3_ENDPOINT_URL}   # MinIO (or any S3-compatible store) when the secret is set
           mkdir -p work/golden
-          aws $EP s3 cp "${{ vars.DATA_S3_URI }}/sales.csv" work/sales.csv
           aws $EP s3 sync "${{ vars.DATA_S3_URI }}/golden" work/golden
       - name: golden (newest weeks) -> train challenger -> gate (promotes only if every rule passes)
         run: SALES_CSV=work/sales.csv scripts/retrain.sh | tee retrain_report.txt
