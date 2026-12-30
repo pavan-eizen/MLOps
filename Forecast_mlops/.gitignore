@@ -3,7 +3,12 @@ __pycache__/
 *.pyc
 .DS_Store
 mlruns/
-work/
+# Keep generated work artifacts out of Git, but track DVC pointer files.
+work/*
+!work/
+work/*
+!work/.gitignore
+!work/*.dvc
 stack/bin/
 stack/data/
 stack/ls-venv/
